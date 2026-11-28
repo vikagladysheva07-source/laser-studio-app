@@ -1,6 +1,6 @@
 {
-  "name": "Epil Studio",
-  "short_name": "Epil Studio",
+  "name": "Депиляция для него и для неё",
+  "short_name": "Депиляция",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

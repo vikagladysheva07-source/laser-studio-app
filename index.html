@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Epil Studio">
-<title>Epil Studio</title>
+<meta name="apple-mobile-web-app-title" content="Депиляция">
+<title>Депиляция для него и для неё</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -956,7 +956,7 @@ const I={
 const ic=(n,s=20,w=1.7)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${I[n]||I.spark}</svg>`;
 
 /* ---------- данные (вымышленные) ---------- */
-const LS='tanya_app_v16';
+const LS='tanya_app_v17';
 let S;
 const Z=id=>S.zones.find(z=>z.id===id);
 const C=id=>S.clients.find(c=>c.id===id);
@@ -989,7 +989,7 @@ function seed(){
   const r=rng(20261121); const pick=a=>a[Math.floor(r()*a.length)];
   S={zones:ZONES.map(z=>({...z})),
     settings:{bonusPct:0,maxShare:30,friend:500,review:300,bday:1000,cancelH:2,plan:0,open:10,close:21,off:[],dormant:60,courseDisc:0,
-      mapY:'https://yandex.ru/maps/org/depilyatsiya_dlya_nego_i_dlya_neyo/235356792990',map2:'https://2gis.ru/cheboksary/geo/70000001094132476',avito:'https://www.avito.ru/cheboksary/predlozheniya_uslug/muzhskaya_epilyatsiya_delikatnaya_i_anonimno_8033957867',city:'Чебоксары',
+      mapY:'https://yandex.ru/maps/org/depilyatsiya_dlya_nego_i_dlya_neyo/235356792990',map2:'https://2gis.ru/cheboksary/geo/70000001094132476',avito:'https://www.avito.ru/cheboksary/predlozheniya_uslug/muzhskaya_epilyatsiya_delikatnaya_i_anonimno_8033957867',city:'Чебоксары',phone:'+7 927 863-14-50',insta:'shugaring_tanya',
       tpl:{
         dormant:'{имя}, привет! Это Таня. Давно не виделись. На этой неделе есть свободные окна, если захочется продолжить — напиши, подберу удобное время.',
         due:'{имя}, привет! Подходит время для следующего визита ({зоны}). Удобно прийти {когда}. Записаться можно в приложении или ответом на это сообщение.',
@@ -1132,9 +1132,9 @@ function cSplash(){
   return `<div class="splash plum" style="min-height:calc(100vh - 55px);border-radius:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:30px 24px 40px;text-align:center;color:#fff">
     
     <div style="color:#C2577F">${ic('lotus',64,1.1)}</div>
-    <div class="rg" style="font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;margin-top:12px">Epil Studio</div>
+    <div style="font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#B0577E;margin-top:14px">Депиляция</div><div class="rg" style="font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin-top:8px">Для него<br>и для неё</div>
     <div style="font-size:10px;letter-spacing:.34em;color:#B0577E;margin-top:8px">PRIVATE CLUB</div>
-    <div style="color:var(--mut);margin-top:14px;font-size:15px">Лазерная эпиляция<br>Время для себя</div>
+    <div style="color:var(--mut);margin-top:14px;font-size:15px">Лазер и воск<br>Время для себя</div>
     <button class="btn dk full" style="margin-top:34px;max-width:340px" data-act="toWelcome">Начать ${ic('arrow',18)}</button>
     <div class="dots" style="margin-top:18px"><i class="on"></i><i></i><i></i></div>
   </div>`;
@@ -1143,7 +1143,7 @@ function cLogin(){
   const d=digits(U.lgPhone);
   return `<div class="login">
    <div class="lg-logo">${ic('lotus',40,1.3)}</div>
-   <div class="h1" style="text-align:center">Epil Studio</div>
+   <div class="xs mut" style="text-align:center;letter-spacing:.2em;text-transform:uppercase">Депиляция</div><div class="h1" style="text-align:center;margin-top:4px">Для него и для неё</div>
    <div class="mut" style="text-align:center;margin-top:6px">Вход в личный кабинет</div>
    <div class="gl lg-card">
     <label class="xs mut" for="lgp">Номер телефона</label>
@@ -1259,7 +1259,9 @@ function cHome(c){
   <div class="ph pi" style="height:190px;border-radius:24px;background-image:url(studio-wall.jpg);margin-bottom:12px;box-shadow:var(--gl-sh)"></div>
   <div class="card col" style="gap:0;padding:4px 16px">
    <div class="irow">${ic('map',18)}<span class="grow">${S.settings.city||'Адрес студии'}</span><a class="link" href="${S.settings.mapY}" target="_blank" rel="noopener">Яндекс Карты</a><a class="link" href="${S.settings.map2}" target="_blank" rel="noopener" style="margin-left:14px">2ГИС</a></div>
-   <div class="irow" style="border-top:1px solid var(--line)">${ic('clock',18)}<span class="grow">Пн–сб, ${S.settings.open}:00–${S.settings.close}:00</span></div>
+   <div class="irow" style="border-top:1px solid var(--line)">${ic('clock',18)}<span class="grow">Каждый день, ${S.settings.open}:00–${S.settings.close}:00</span></div>
+   <div class="irow" style="border-top:1px solid var(--line)">${ic('phone',18)}<span class="grow">${S.settings.phone}</span><a class="link" href="tel:+79278631450">Позвонить</a></div>
+   <div class="irow" style="border-top:1px solid var(--line)">${ic('msg',18)}<span class="grow">@${S.settings.insta}</span><a class="link" href="https://instagram.com/${S.settings.insta}" target="_blank" rel="noopener">Instagram</a></div>
    <div class="irow" style="border-top:1px solid var(--line)">${ic('star',18)}<span class="grow">Отзывы на картах</span><a class="link" href="${S.settings.mapY}" target="_blank" rel="noopener">Открыть</a></div></div>`;
 }
 const TIPS=[['sun','Перед сеансом','Две недели до и после не загорайте и не ходите в солярий.'],['spark','Накануне','Побрейте зону за день до визита, кожа должна быть чистой.'],['drop','После сеанса','Пару дней без сауны и скрабов, увлажняйте кожу.']];
@@ -1355,7 +1357,7 @@ function cBonus(c){
   return `<div class="h1 pt3">Бонусы</div>
   <div class="cardw"><div class="club3d tilt" data-act="flip">
    <div class="face front">
-    <div class="row between"><div class="row" style="gap:9px"><span class="cl-ic">${ic('lotus',28,1.5)}</span><div><div class="rg cl-emb" style="font-weight:800;font-size:16px;letter-spacing:.02em">Epil Studio</div><div class="cl-sub">PRIVATE CLUB</div></div></div><span class="tierb">${t.n.toUpperCase()}</span></div>
+    <div class="row between"><div class="row" style="gap:9px"><span class="cl-ic">${ic('lotus',28,1.5)}</span><div><div class="rg cl-emb" style="font-weight:800;font-size:16px;letter-spacing:.01em">Для него и для неё</div><div class="cl-sub">PRIVATE CLUB</div></div></div><span class="tierb">${t.n.toUpperCase()}</span></div>
     <div class="row between" style="align-items:flex-end"><div><div class="cl-lab">Бонусы на счёте</div><div class="rg cl-num"><span data-count="${c.bonus}">${num(c.bonus)}</span></div></div><div class="col" style="gap:8px;align-items:flex-end"><div class="chipc"></div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.8" stroke-linecap="round"><path d="M8.5 7.5a6 6 0 0 1 0 9M12 5a9.5 9.5 0 0 1 0 14M15.5 3a13 13 0 0 1 0 18"/></svg></div></div>
     <div class="row between"><div class="cl-emb" style="font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:700">${esc(c.name)}</div><div class="cl-emb" style="font-size:12.5px;letter-spacing:.2em;font-weight:700">${c.code}</div></div>
    </div>
@@ -1401,7 +1403,7 @@ function cNotif(c){
   const seen=seenOf(c);const L=notes(c);(S.seenN||(S.seenN={}))[c.id]=L.map(n=>n.k);save();
   return `${nb('Уведомления')}<div class="col">${L.map(n=>`<button class="nt ${seen.includes(n.k)?'':'new'}" style="text-align:left;width:100%" data-act="${n.go==='book'?'bookCourse':'tab'}" data-v="${n.go}"><div class="ci">${ic(n.i,20)}</div><div class="grow"><div class="b">${n.t}</div><div class="sm mut">${n.x}</div></div></button>`).join('')||'<div class="card mut" style="text-align:center">Пока тихо</div>'}</div>`;
 }
-const TITLES={home:'Epil Studio',services:'Услуги',visits:'Мои записи',bonus:'Бонусы',profile:'Профиль',notif:'Уведомления',book:'Запись',confirm:'Подтверждение'};
+const TITLES={home:'Для него и для неё',services:'Услуги',visits:'Мои записи',bonus:'Бонусы',profile:'Профиль',notif:'Уведомления',book:'Запись',confirm:'Подтверждение'};
 function renderClient(){
   const c=C(U.cid)||S.clients[0];const s=U.cs;
   if(s==='splash')return cSplash();
@@ -1686,7 +1688,7 @@ function renderAdmin(){
   const L=lists();const req=S.appts.filter(a=>a.status==='new'&&a.date>=TODAY).length;
   const nav=[['ov','home','Обзор','Обзор'],['fin','wallet','Финансы','Финансы'],['sch','cal','Календарь','Календарь'],['cl','users','Клиенты','Клиенты'],['msg','msg','Кому написать','Написать'],['srv','lotus','Услуги','Услуги'],['bon','gift','Бонусы','Бонусы']];
   const body={fin:aFinance,sch:aCalendar,cl:aClients,msg:aMsg,srv:aServices,bon:aBonus}[U.av]||aOverview;
-  return `<div class="adm ${U.av==='ov'||!U.av||U.av==='fin'?'ovp':''}"><aside class="side"><div class="alogo">${ic('lotus',30,1.2)}<b>Epil Studio</b></div>
+  return `<div class="adm ${U.av==='ov'||!U.av||U.av==='fin'?'ovp':''}"><aside class="side"><div class="alogo">${ic('lotus',30,1.2)}<b style="font-size:16px;line-height:1.2">Для него<br>и для неё</b></div>
    ${nav.map(([k,i,t,sh])=>`<button class="nav ${U.av===k?'on':''}" data-act="av" data-v="${k}">${ic(i,U.av===k?21:20,U.av===k?2:1.7)}<span class="hide-m">${t}</span><span class="show-m">${sh}</span>${k==='msg'&&lcount(L)?`<span class="cnt">${lcount(L)}</span>`:''}${k==='sch'&&req?`<span class="cnt">${req}</span>`:''}</button>`).join('')}
    <div class="side-foot"><button class="nav" data-act="mode" data-v="client">${ic('user',20)}<span>Вид клиента</span></button><button class="nav" data-act="logout">${ic('left',20)}<span>Выйти</span></button></div>
   </aside><main class="main">${body()}<button class="fab" data-act="newAppt" aria-label="Новая запись">${ic('plus',26,2)}</button></main></div>`;
@@ -1709,7 +1711,7 @@ const A={
   flip:(d,el)=>{hap();el.classList.toggle('flipped')},
   notif:()=>{hap();go('notif')},
   ics:d=>{const a=S.appts.find(x=>x.id===d.id);const b=new Blob([icsFor(a)],{type:'text/calendar'});const u=URL.createObjectURL(b);const l=document.createElement('a');l.href=u;l.download='zapis-'+a.date+'.ics';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Файл для календаря готов')},
-  share:d=>{hap();if(navigator.share){navigator.share({title:'Epil Studio',text:d.t}).catch(()=>{})}else copy(d.t)},
+  share:d=>{hap();if(navigator.share){navigator.share({title:'Депиляция для него и для неё',text:d.t}).catch(()=>{})}else copy(d.t)},
   mode:d=>{if(d.v==='admin'&&!(U.auth&&U.auth.role==='master'))return;U.mode=d.v;if(d.v==='client'){U.cs='home';U.hist=[]}scrollTo(0,0);render()},
   toLogin:()=>{U.cs='login';U.lgCode='';render()},
   toMaster:()=>{U.cs='master';U.lgCode='';render()},
@@ -1733,7 +1735,7 @@ const A={
   bookZone:d=>startBook([d.id]),
   bookCourse:()=>{const c=C(U.cid);if(!c.course.zones.length){A.tab({v:'services'});return}if(upc(c.id).length){U.vt='act';A.tab({v:'visits'});return}startBook(c.course.zones)},
   vt:d=>{if(U.vt===d.v)return;hap();const sg=document.querySelector('.segc');if(sg)sg.dataset.i=d.v==='act'?0:1;setTimeout(()=>{U.vt=d.v;render()},200)},
-  help:()=>modal(`<div class="row between"><div class="h2">Помощь и контакты</div><button class="ib" data-act="closeM">✕</button></div><div class="irow">${ic('map',18)}<span class="grow">${S.settings.city}</span><a class="link" href="${S.settings.mapY}" target="_blank" rel="noopener">Яндекс Карты</a><a class="link" href="${S.settings.map2}" target="_blank" rel="noopener" style="margin-left:14px">2ГИС</a></div><div class="irow">${ic('clock',18)} Каждый день, ${S.settings.open}:00–${S.settings.close}:00</div><div class="irow">${ic('msg',18)} Написать Тане: Telegram, MAX, ВКонтакте или Авито</div><div class="sm mut" style="margin-top:8px">Здесь же будет памятка «как подготовиться к сеансу», её напишет Таня.</div>`),
+  help:()=>modal(`<div class="row between"><div class="h2">Помощь и контакты</div><button class="ib" data-act="closeM">✕</button></div><div class="irow">${ic('map',18)}<span class="grow">${S.settings.city}</span><a class="link" href="${S.settings.mapY}" target="_blank" rel="noopener">Яндекс Карты</a><a class="link" href="${S.settings.map2}" target="_blank" rel="noopener" style="margin-left:14px">2ГИС</a></div><div class="irow">${ic('clock',18)} Каждый день, ${S.settings.open}:00–${S.settings.close}:00</div><div class="irow">${ic('phone',18)}<span class="grow">${S.settings.phone}</span><a class="link" href="tel:+79278631450">Позвонить</a></div><div class="irow">${ic('msg',18)}<span class="grow">Instagram @${S.settings.insta}</span><a class="link" href="https://instagram.com/${S.settings.insta}" target="_blank" rel="noopener">Открыть</a></div><div class="irow">${ic('msg',18)} Можно написать в Telegram, MAX, ВКонтакте или на Авито</div><div class="sm mut" style="margin-top:8px">Здесь же будет памятка «как подготовиться к сеансу», её напишет Таня.</div>`),
   cResched:d=>{const a=S.appts.find(x=>x.id===d.id);startBook(a.zones,a.id,a.bonusUsed)},
   cCancel:d=>{if(!confirm('Отменить запись?'))return;{const a=S.appts.find(x=>x.id===d.id);a.status='cancel';putAppt(a)}save();render();toast('Запись отменена, Таня увидит')},
   cRev:()=>{const c=C(U.cid);c.review=true;c.bonus+=S.settings.review;S.tx.push({cid:c.id,date:TODAY,amt:S.settings.review,note:'За отзыв на картах'});save();setTimeout(render,300)},
