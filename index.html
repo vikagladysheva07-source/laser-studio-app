@@ -194,6 +194,10 @@ textarea.in{padding:10px 14px}
 .bkrow{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;border-radius:18px;background:repeating-linear-gradient(135deg,#F1ECE9 0 8px,#F8F5F3 8px 16px);color:#6F6676;font-weight:600;font-size:15px}
 .bkrow .tm{font-weight:800;color:var(--ink);min-width:48px}
 input[type=checkbox]{accent-color:var(--mocha)}
+#netbar,#updbar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:60;max-width:560px;margin:0 auto;background:#fff;color:var(--ink);border-radius:16px;padding:12px 16px;font-size:14px;line-height:1.4;box-shadow:0 10px 30px -12px rgba(52,33,27,.35);display:flex;align-items:center;gap:12px}
+#netbar{border-left:4px solid var(--mocha)}
+body.offline #app{padding-top:76px}
+#updbar{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 96px)}
 .ctf{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#8C8497;flex:1;min-width:130px}
 .ctf input,.ctf select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid var(--line);padding:0 12px;background:#fff;color:var(--ink);font-family:inherit;width:100%;box-sizing:border-box}
 .blk.new{background:#fff;border:1px dashed var(--taupe);border-left:3px solid var(--taupe)}
@@ -1110,19 +1114,55 @@ async function srvLoad(){
   SRV.cl=new Set(S.clients.map(c=>c.id));SRV.closed=new Set(S.closed.map(x=>x.id));SRV.notes=Object.fromEntries(S.clients.map(c=>[c.id,c.note]));
   SRV.sv=Object.fromEntries(S.zones.map(z=>[z.id,[z.price,z.cp,z.dur,z.int].join()]));
   {const cur={};SET_KEYS.forEach(k=>cur[k]=S.settings[k]);SRV.set=JSON.stringify(cur)}
-  if(role==='master'){U.auth={role:'master',cid:''};if(U.mode==='client'&&!U.cid)U.mode='admin';if(U.mode!=='client')U.mode='admin';if(!U.av)U.av='ov'}
+  if(role==='master'){U.auth={role:'master',cid:''};U.mode=U.mPrev?'client':'admin';if(!U.av)U.av='ov'}
   else if(role==='client'){U.auth={role:'client',cid:me.id};U.cid=me.id;U.mode='client';if(['login','sms','lgName','master'].includes(U.cs)){U.cs='home';U.hist=[]}}
   else{U.auth=null}
+  SRV.off=false;netMark();snapSave();
   render();
   if(role==='client'&&!me.consent_at)consentModal();
+  qFlush();
 }
-function srvFail(e){toast(e.message);srvLoad().catch(()=>{})}
+function srvFail(e){toast(e.message);if(e.status===0){snapUse();goOff();render();return}srvLoad().catch(goOff)}
+/* ---------- без сети (29.11): последний снимок на этом телефоне, плашка, очередь отметок Тани ---------- */
+const SNAP='es_snap',QK='es_q';
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// у Тани в снимке только вчера–послезавтра и клиенты этих записей: меньше чужих телефонов на устройстве
+function snapSave(){
+  if(!SRV.role){lsSet(SNAP,null);lsSet(QK,null);return}
+  let st=S;
+  if(SRV.role==='master'){const d0=iso(add(T,-1)),d1=iso(add(T,2));const ap=S.appts.filter(a=>a.date>=d0&&a.date<=d1);const ids=new Set(ap.map(a=>a.cid));st={...S,appts:ap,clients:S.clients.filter(c=>ids.has(c.id)),tx:[],closed:S.closed}}
+  lsSet(SNAP,{at:Date.now(),role:SRV.role,me:SRV.me,S:st});
+}
+function snapUse(){const x=lsGet(SNAP);if(!x)return false;S=x.S;SRV.role=x.role;SRV.me=x.me;SRV.snapAt=x.at;
+  if(x.role==='master'){U.auth={role:'master',cid:''};U.mode='admin';if(!U.av)U.av='ov'}else{U.auth={role:'client',cid:x.me.id};U.cid=x.me.id;U.mode='client';U.cs='home'}
+  SRV.ap=Object.fromEntries(S.appts.map(a=>[a.id,JSON.stringify({status:a.status,date:a.date,time:a.time})]));return true}
+function goOff(){if(SRV.off)return;SRV.off=true;const x=lsGet(SNAP);if(x)SRV.snapAt=x.at;netMark();render()}
+function netMark(){
+  let b=document.getElementById('netbar');
+  document.body.classList.toggle('offline',!!SRV.off);
+  if(!SRV.off){b&&b.remove();return}
+  if(!b){b=document.createElement('div');b.id='netbar';b.setAttribute('role','status');document.body.appendChild(b)}
+  const q=(lsGet(QK)||[]).length,at=SRV.snapAt?new Date(SRV.snapAt).toTimeString().slice(0,5):'';
+  b.textContent=SRV.role==='master'?`Нет сети. Расписание на сегодня и завтра от ${at}${q?`. Отметок ждут отправки: ${q}`:'. Отметки отправлю, когда связь вернётся'}`:`Нет сети. Показываю данные от ${at}. Записаться и отменить можно, когда связь вернётся`;
+}
+function qPush(id,body){const q=lsGet(QK)||[];const o=q.find(x=>x.id===id);if(o)Object.assign(o.body,body);else q.push({id,body});lsSet(QK,q);netMark()}
+async function qFlush(){
+  const q=lsGet(QK)||[];if(!q.length||SRV.flushing)return;SRV.flushing=true;let sent=0,bad=0;
+  for(const x of q){try{await api('PATCH','/api/admin/appointments/'+x.id,x.body);sent++}catch(e){if(e.status===0)break;bad++;sent++}}
+  lsSet(QK,q.slice(sent));SRV.flushing=false;
+  if(sent){toast(bad?`Связь вернулась. Отправила отметки, ${bad} не прошли: проверьте расписание`:'Связь вернулась, отметки отправлены');srvLoad().catch(goOff)}
+}
+addEventListener('online',()=>{if(SRV.on)srvLoad().catch(goOff)});
+addEventListener('offline',()=>{if(SRV.on)goOff()});
 async function srvAppt(a){
   const old=SRV.ap[a.id]?JSON.parse(SRV.ap[a.id]):null;
   try{
     if(SRV.role==='master'){
       if(!old){const c=C(a.cid);const b={day:a.date,start:a.time,services:a.zones};if(SRV.cl.has(a.cid))b.clientId=a.cid;else b.client={name:c.name,phone:c.phone,male:c.male};await api('POST','/api/admin/appointments',b)}
-      else{const b={};if(old.status!==a.status)b.status=a.status;if(old.date!==a.date||old.time!==a.time){b.day=a.date;b.start=a.time}if(Object.keys(b).length)await api('PATCH','/api/admin/appointments/'+a.id,b)}
+      else{const b={};if(old.status!==a.status)b.status=a.status;if(old.date!==a.date||old.time!==a.time){b.day=a.date;b.start=a.time}
+        if(Object.keys(b).length){
+          if(SRV.off&&!b.day){qPush(a.id,b);SRV.ap[a.id]=JSON.stringify({status:a.status,date:a.date,time:a.time});snapSave();toast('Нет сети: отметка сохранена на телефоне и уйдёт, когда связь вернётся');return}
+          try{await api('PATCH','/api/admin/appointments/'+a.id,b)}catch(e){if(e.status===0&&!b.day){goOff();qPush(a.id,b);SRV.ap[a.id]=JSON.stringify({status:a.status,date:a.date,time:a.time});snapSave();toast('Нет сети: отметка сохранена на телефоне и уйдёт, когда связь вернётся');return}throw e}}}
     }else if(SRV.role==='client'){
       if(!old)await api('POST','/api/appointments',{day:a.date,start:a.time,services:a.zones,bonus:a.bonusUsed||0});
       else if(a.status==='cancel'&&old.status!=='cancel')await api('POST',`/api/appointments/${a.id}/cancel`);
@@ -1195,13 +1235,14 @@ async function promoSend(){
   if(!U.prOk){U.prOk=true;document.getElementById('prGo').textContent=`Отправить ${promoN()} ${plural(promoN(),'клиенту','клиентам','клиентам')}? Нажмите ещё раз`;return}
   try{const r=await api('POST','/api/admin/promo',{title:t,body:b});closeM();toast(`Отправлено: ${r.sent}`)}catch(e){toast(e.message)}
 }
+function offScreen(){document.getElementById('app').innerHTML=`<div style="min-height:80vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;gap:12px"><div class="h2">Нет сети</div><div class="mut sm">Откройте приложение, когда появится интернет</div><button class="btn dk" onclick="location.reload()">Попробовать ещё раз</button></div>`}
 async function srvStart(){
   SRV.on=true;U.auth=null;
   const t=new URLSearchParams(location.search).get('t');
   if(t){history.replaceState(null,'',location.pathname);try{await api('POST','/api/auth/link',{token:t})}catch(e){toast(e.message)}}
-  await srvLoad();
-  setInterval(()=>{if(SRV.role==='master'&&!document.hidden&&!document.querySelector('.ov-m'))srvLoad().catch(()=>{})},20000);
-  document.addEventListener('visibilitychange',()=>{if(SRV.role&&!document.hidden&&!document.querySelector('.ov-m'))srvLoad().catch(()=>{})});
+  try{await srvLoad()}catch(e){if(e.status!==0)throw e;if(!snapUse()){offScreen();return}SRV.off=true;netMark();render()}
+  setInterval(()=>{if(SRV.role==='master'&&!document.hidden&&!document.querySelector('.ov-m'))srvLoad().catch(e=>{if(e.status===0)goOff()})},20000);
+  document.addEventListener('visibilitychange',()=>{if(SRV.role&&!document.hidden&&!document.querySelector('.ov-m'))srvLoad().catch(e=>{if(e.status===0)goOff()})});
 }
 /* ---------- общая база (Supabase, только вымышленные данные) ---------- */
 const DB={url:'',key:'',sk:'studio-demo-2026',ok:null,stateAt:null,pending:null,busy:false};
@@ -1968,7 +2009,7 @@ const A={
   notif:()=>{hap();go('notif')},
   ics:d=>{const a=S.appts.find(x=>x.id===d.id);const b=new Blob([icsFor(a)],{type:'text/calendar'});const u=URL.createObjectURL(b);const l=document.createElement('a');l.href=u;l.download='zapis-'+a.date+'.ics';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Файл для календаря готов')},
   share:d=>{hap();if(navigator.share){navigator.share({title:'Epil Studio',text:d.t}).catch(()=>{})}else copy(d.t)},
-  mode:d=>{if(d.v==='admin'&&!(U.auth&&U.auth.role==='master'))return;U.mode=d.v;if(d.v==='client'){U.cs='home';U.hist=[]}scrollTo(0,0);render()},
+  mode:d=>{if(d.v==='admin'&&!(U.auth&&U.auth.role==='master'))return;U.mode=d.v;U.mPrev=d.v==='client';if(d.v==='client'){U.cs='home';U.hist=[]}scrollTo(0,0);render()},
   toLogin:()=>{U.cs='login';U.lgCode='';render()},
   toMaster:()=>{U.cs='master';U.lgCode='';render()},
   lgPhone:()=>{const d=digits(U.lgPhone);if(d.length!==10)return;if(SRV.on){U.cs='lgName';render();return}U.lgSms='';U.smsAt=Date.now();U.cs='sms';render()},
@@ -1978,7 +2019,7 @@ const A={
     S.clients.push(c);save();setAuth({role:'client',cid:c.id});U.cid=c.id;U.cs='home';U.hist=[];render();toast('Добро пожаловать, '+first(c.name))},
   lgCode:async()=>{U.lgSms='';if(U.lgCode.length!==4)return;if(SRV.on){try{await api('POST','/api/auth/master',{pin:U.lgCode});U.mode='admin';U.av='ov';await srvLoad();toast('Добрый день, Таня')}catch(e){U.lgCode='';render();toast(e.message)}return}const h=await sha('studio:'+U.lgCode);if(h!==MASTER_H){U.lgCode='';render();toast('Неверный код');return}
     setAuth({role:'master',cid:U.cid||'c1'});U.mode='admin';U.av='ov';render();toast('Добрый день, Таня')},
-  logout:async()=>{if(!confirm('Выйти из аккаунта?'))return;if(SRV.on){try{await api('POST','/api/auth/logout')}catch(e){}U.cs='login';U.lgPhone='';U.lgName='';U.lgCode='';closeM();await srvLoad();return}setAuth(null);U.mode='client';U.cs='login';U.lgPhone='';U.lgName='';U.lgCode='';closeM();scrollTo(0,0);render()},
+  logout:async()=>{if(!confirm('Выйти из аккаунта?'))return;if(SRV.on){if(SRV.off){toast('Выйти можно, когда появится сеть');return}try{await api('POST','/api/auth/logout')}catch(e){}lsSet(SNAP,null);lsSet(QK,null);U.cs='login';U.lgPhone='';U.lgName='';U.lgCode='';closeM();await srvLoad();return}setAuth(null);U.mode='client';U.cs='login';U.lgPhone='';U.lgName='';U.lgCode='';closeM();scrollTo(0,0);render()},
   reset:()=>{if(!confirm('Сбросить демо к началу? Сбросится и общая база для всех, кто открыл приложение.'))return;seed();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(DB.url)rpc('tanya_reset',{p_state:stateOf(),p_appts:S.appts}).then(t=>{DB.stateAt=t;dbMark(true)}).catch(()=>dbMark(false));try{localStorage.removeItem(LS+'_seen')}catch(e){}U.cs='login';U.hist=[];U.bk=null;render();toast('Демо сброшено')},
   toWelcome:()=>{U.cs='welcome';render()},
   toHome:()=>{try{localStorage.setItem(LS+'_seen','1')}catch(e){}U.cs=U.auth?'home':'login';U.hist=[];scrollTo(0,0);render()},
@@ -2101,7 +2142,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
 load();if(location.hash==='#reset'){seed();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}history.replaceState(null,'',location.pathname)}
 /* демо на github.io и с диска; на сервере студии — настоящие данные */
 if(/github\.io$/.test(location.hostname)||location.protocol==='file:'){render();boot()}
-else fetch('/api/studio',{credentials:'same-origin'}).then(r=>r.ok&&(r.headers.get('content-type')||'').includes('json')).catch(()=>false).then(on=>{if(on){document.getElementById('app').innerHTML='';srvStart().catch(e=>{toast(e.message);render()})}else{render();boot()}});
+else fetch('/api/studio',{credentials:'same-origin'}).then(r=>r.ok&&(r.headers.get('content-type')||'').includes('json')).catch(()=>lsGet(SNAP)?'off':(navigator.onLine?false:'off')).then(on=>{if(on){document.getElementById('app').innerHTML='';srvStart().catch(e=>{toast(e.message);render()})}else{render();boot()}});
 setInterval(()=>{if(U.cs==='sms'&&!U.auth&&(U.lgSms||'').length<4){const el=document.querySelector('.rs');const left=Math.max(0,60-Math.floor((Date.now()-(U.smsAt||0))/1000));if(el&&left)el.textContent='Отправить код ещё раз через 0:'+String(left).padStart(2,'0');else if(!left&&el&&el.textContent)render()}},1000);
 setInterval(()=>document.querySelectorAll('.cd2').forEach(el=>{const[d,t]=el.dataset.at.split('T');el.textContent=untilHM({date:d,time:t})}),30000);
 setInterval(()=>document.querySelectorAll('.cd').forEach(el=>{const[d,t]=el.dataset.at.split('T');el.textContent=until({date:d,time:t})}),60000);
@@ -2116,7 +2157,15 @@ addEventListener('touchend',e=>{const t=e.changedTouches[0];const dx=t.clientX-t
   if(mEl){mEl.style.transition='transform .25s';if(dy>110){mEl.style.transform='translateY(100%)';setTimeout(closeM,200)}else mEl.style.transform='';mEl=null;return}
   if(U.mode==='client'&&tx0!==null&&tx0<28&&dx>80&&Math.abs(dy)<60&&U.hist.length&&!['home','visits','bonus','profile'].includes(U.cs)){hap();A.back()}
   tx0=null},{passive:true});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* плашка «Есть обновление»: новая версия поставилась в фоне, обновить одним касанием */
+function updBar(){if(document.getElementById('updbar'))return;const b=document.createElement('div');b.id='updbar';b.setAttribute('role','status');b.innerHTML='<span class="grow">Есть обновление приложения</span><button class="t-undo" onclick="location.reload()">Обновить</button>';document.body.appendChild(b)}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+  const hadCtrl=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='activated'&&hadCtrl)updBar()})});
+    setInterval(()=>reg.update().catch(()=>{}),30*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});
+  }).catch(()=>{});
+}
 </script>
 </body>
 </html>
