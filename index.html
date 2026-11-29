@@ -196,6 +196,9 @@ textarea.in{padding:10px 14px}
 input[type=checkbox]{accent-color:var(--mocha)}
 #netbar,#updbar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:60;max-width:560px;margin:0 auto;background:#fff;color:var(--ink);border-radius:16px;padding:12px 16px;font-size:14px;line-height:1.4;box-shadow:0 10px 30px -12px rgba(52,33,27,.35);display:flex;align-items:center;gap:12px}
 #netbar{border-left:4px solid var(--mocha)}
+.inst{margin:14px 0 12px;padding:0;list-style:none;counter-reset:i;display:flex;flex-direction:column;gap:12px}
+.inst li{counter-increment:i;display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.45}
+.inst li:before{content:counter(i);flex:none;width:28px;height:28px;border-radius:50%;background:var(--blush);color:var(--mocha);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
 body.offline #app{padding-top:76px}
 #updbar{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 96px)}
 .ctf{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#8C8497;flex:1;min-width:130px}
@@ -1218,6 +1221,28 @@ async function pushOff(){
   try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await api('DELETE','/api/push?endpoint='+encodeURIComponent(sub.endpoint));await sub.unsubscribe()}}catch(e){}
   try{localStorage.removeItem('es_push')}catch(e){}toast('Уведомления на телефоне выключены');render();
 }
+/* установка на экран телефона (29.11): Android — кнопкой, iPhone — по шагам, из Telegram — сначала в браузер */
+let instEv=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(document.getElementById('app').innerHTML)render()});
+addEventListener('appinstalled',()=>{instEv=null;try{localStorage.setItem('es_inst_x','1')}catch(e){}closeM();toast('Готово, значок Epil Studio на экране');render()});
+const UA=navigator.userAgent,isAndroid=/Android/i.test(UA),inTg=/Telegram/i.test(UA)||!!window.TelegramWebviewProxy,iosOther=isIOS&&/CriOS|FxiOS|EdgiOS|YaBrowser|GSA\//.test(UA);
+const instHidden=()=>{try{return localStorage.getItem('es_inst_x')==='1'}catch(e){return false}};
+const canInst=()=>!isApp()&&(!!instEv||isIOS||isAndroid);
+function instCard(){
+  if(isApp()||instHidden()||!canInst())return'';
+  return`<div class="vc3" style="display:flex;flex-direction:row;gap:12px;margin-top:16px;align-items:center;text-align:left;padding:14px 12px 14px 16px"><span class="tpi">${ic('phone',19)}</span><div class="grow" style="min-width:0"><div class="b">Значок на экран</div><div class="xs mut">В одно касание</div></div><button class="btn sm dk" data-act="instOpen">Как</button><button class="ib" data-act="instX" aria-label="Скрыть" style="flex:none;width:36px;height:36px;box-shadow:none;background:none">✕</button></div>`;
+}
+const steps=a=>`<ol class="inst">${a.map(t=>`<li>${t}</li>`).join('')}</ol>`;
+function instModal(){
+  let b;
+  if(inTg)b=`<div class="sm mut" style="margin:6px 0 4px">Из Telegram поставить приложение нельзя, нужен обычный браузер</div>${steps(['Откройте меню вверху (⋯ или ⋮)',isIOS?'Выберите «Открыть в Safari»':'Выберите «Открыть в браузере»',isIOS?'В Safari нажмите «Поделиться», затем «На экран Домой»':'В Chrome откройте меню ⋮ и выберите «Установить приложение»'])}`;
+  else if(instEv)b=`<div class="sm mut" style="margin:6px 0 16px">Epil Studio появится на экране телефона рядом с другими приложениями</div><button class="btn dk" style="width:100%" data-act="instGo">${ic('phone',17)} Установить</button>`;
+  else if(iosOther)b=`<div class="sm mut" style="margin:6px 0 4px">На iPhone поставить приложение можно только из Safari</div>${steps(['Скопируйте ссылку кнопкой ниже','Откройте Safari и вставьте ссылку','Нажмите «Поделиться», затем «На экран Домой»'])}<button class="btn" style="width:100%;margin-top:6px" data-act="instCopy">${ic('copy',16)} Скопировать ссылку</button>`;
+  else if(isIOS)b=steps(['Нажмите «Поделиться» внизу экрана: квадрат со стрелкой вверх','Пролистайте вниз и выберите «На экран Домой»','Нажмите «Добавить». Значок Epil Studio появится на экране'])+`<div class="xs mut">Уведомления на iPhone приходят, если приложение открыто со значка, на iOS 16.4 и новее</div>`;
+  else if(isAndroid)b=steps(['Откройте меню браузера ⋮ вверху справа','Выберите «Установить приложение» или «Добавить на главный экран»','Подтвердите. Значок Epil Studio появится на экране']);
+  else b=`<div class="sm mut" style="margin:6px 0 16px">На компьютере приложение работает прямо в браузере. Чтобы поставить его на телефон, откройте эту ссылку на телефоне</div><button class="btn" style="width:100%" data-act="instCopy">${ic('copy',16)} Скопировать ссылку</button>`;
+  modal(`<div class="row between"><div class="h2">Значок на экране телефона</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>${b}`);
+}
 /* акция в приложении: только тем, кто отдельно согласился */
 const promoN=()=>S.clients.filter(c=>c.ads&&c.consent&&c.phone).length;
 const BAD_WORDS=/безболезн|гарантир|навсегда/i;
@@ -1494,7 +1519,7 @@ const popFor=c=>(c&&c.male?['m_lgroin','m_lback','m_larm','m_lcx','m_wgroin','m_
    <div class="grow"><div class="xs mut">${hello()}</div><div class="nm3">${esc(first(c.name))}</div></div>
    <button class="sq3" data-act="notif" aria-label="Уведомления">${ic('bell',20)}${n?'<i class="rd3"></i>':''}</button></div>
   <div class="row" style="gap:10px;margin-top:20px"><button class="search3" data-act="tab" data-v="services">${ic('search',18)}<span>Услуга или зона</span></button><button class="flt3" data-act="tab" data-v="services" aria-label="Все услуги">${ic('sliders',20)}</button></div>
-  <div style="margin-top:20px">${hero}</div>
+  <div style="margin-top:20px">${hero}</div>${instCard()}
   <div class="sech"><div class="h2">Зоны</div><button class="link" data-act="tab" data-v="services">Все</button></div>
   <div class="hs zr3">${S.zones.filter(z=>z.m==='laser'&&!z.hide&&!z.cx&&z.g===(C(U.cid)&&C(U.cid).male?'m':'f')).map((z,i)=>`<button data-act="openZ" data-id="${z.id}"><span class="zt3 t${i%5}"><span class="ph pi" style="${zph(z,180)}"></span></span>${z.sh||z.name}</button>`).join('')}<button data-act="cats" data-v="wax"><span class="zt3 t2"><span class="ph pi" style="background-image:url(studio-wax.jpg)"></span></span>Воск</button></div>
   <div class="sech"><div class="h2">${c.course.total?'Ваш курс сегодня':L?'Ваши визиты':'Для вас'}</div></div>
@@ -1633,6 +1658,7 @@ function cProfile(c){
   <div class="vc3 menu3" style="margin-top:16px">
     <button class="mi3" data-act="tab" data-v="services"><span class="tpi">${ic('lotus',19)}</span><span class="grow">Услуги и цены</span><span class="mut">${ic('right',16)}</span></button>
     <button class="mi3" data-act="notif"><span class="tpi t1c">${ic('bell',19)}</span><span class="grow">Уведомления</span>${n?`<span class="badge">${n}</span>`:`<span class="mut">${ic('right',16)}</span>`}</button>
+    ${!isApp()?`<button class="mi3" data-act="instOpen"><span class="tpi">${ic('phone',19)}</span><span class="grow">Значок на экран телефона</span><span class="mut">${ic('right',16)}</span></button>`:''}
     <button class="mi3" data-act="help"><span class="tpi t2c">${ic('help',19)}</span><span class="grow">Помощь и контакты</span><span class="mut">${ic('right',16)}</span></button>
   </div>
   ${SRV.role==='client'?`<div class="vc3" style="margin-top:16px"><label class="row" style="gap:12px;min-height:44px"><input type="checkbox" data-act="adsTog" ${c.ads?'checked':''} style="width:22px;height:22px;flex:none"><span class="grow"><span class="b">Акции и предложения</span><span class="xs mut" style="display:block">Приходят в уведомления. Можно выключить в любой момент</span></span></label>${pushRow('client')}</div>`:''}
@@ -1758,7 +1784,7 @@ function aOverview(){
    <button data-act="av" data-v="msg"><span class="q2">${ic('msg',21)}${lcount(L)?`<i class="tbd">${lcount(L)}</i>`:''}</span>Написать</button>
    <button data-act="av" data-v="cl"><span class="q3">${ic('users',21)}</span>Клиенты</button>
   </div></div>
-<div class="ov-req">  ${SRV.on&&!pushOnNow()&&pushRow('master')?`<div style="margin-bottom:14px">${pushRow('master')}</div>`:''}${req.length?`<div class="sech"><div class="h2">Заявки <span class="cntp">${req.length}</span></div></div>
+<div class="ov-req">  ${instCard()?`<div style="padding-top:12px;margin-bottom:18px">${instCard()}</div>`:''}${SRV.on&&!pushOnNow()&&pushRow('master')?`<div style="margin-bottom:14px">${pushRow('master')}</div>`:''}${req.length?`<div class="sech"><div class="h2">Заявки <span class="cntp">${req.length}</span></div></div>
   <div class="vc3" style="gap:0;padding:6px 16px">${req.slice(0,4).map(a=>{const c=C(a.cid);return `<div class="rq3"><div class="grow" data-act="apptM" data-id="${a.id}" style="cursor:pointer;min-width:0"><div class="b nm3s">${esc(c.name)}</div><div class="xs mut">${cap(fdw(a.date))}, ${a.time} · ${zn(a.zones)}</div></div><button class="rb3" data-act="aSt" data-id="${a.id}" data-v="cancel" aria-label="Отклонить">${ic('plus',17,2)}</button><button class="rb3 ok" data-act="aSt" data-id="${a.id}" data-v="ok" aria-label="Подтвердить">${ic('check',17,2.2)}</button></div>`}).join('')}${req.length>4?`<button class="link" style="padding:12px 0" data-act="av" data-v="sch">Ещё ${req.length-4} ${ic('right',14)}</button>`:''}</div>`:`<div class="sech"><div class="h2">Заявки</div></div><div class="vc3 mut sm">Новых заявок нет</div>`}</div>
 <div class="ov-today">  <div class="sech"><div class="h2">Сегодня</div><span class="sm mut b">${rub(tdSum)}</span></div>
   <div class="vc3" style="gap:0;padding:8px 16px">${td.map(row).join('')||'<div class="mut sm" style="padding:12px 0">Записей нет</div>'}
@@ -2078,6 +2104,9 @@ const A={
   apptM:d=>apptModal(d.id),
   openC:d=>openClient(d.id),
   write:d=>writeModal(d.id,d.k,d.a),
+  instOpen:()=>instModal(),instX:()=>{try{localStorage.setItem('es_inst_x','1')}catch(e){}render();toast('Скрыла. Значок можно поставить из профиля')},
+  instGo:async()=>{if(!instEv)return;instEv.prompt();const r=await instEv.userChoice.catch(()=>({}));instEv=null;closeM();if(r.outcome!=='accepted')toast('Можно поставить позже из профиля');render()},
+  instCopy:()=>{copy(location.origin+location.pathname)},
   pushOn:()=>pushOn(),pushOff:()=>pushOff(),promoOpen:()=>promoModal(),promoSend:()=>promoSend(),
   adsTog:async(d,el)=>{const v=el.checked;try{await api('PATCH','/api/me',{ads:v});toast(v?'Акции будут приходить в уведомления':'Акции больше не придут');await srvLoad()}catch(e){el.checked=!v;toast(e.message)}},
   copyMsg:()=>copy(document.getElementById('msgT').innerText),
