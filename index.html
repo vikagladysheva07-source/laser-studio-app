@@ -188,6 +188,13 @@ textarea.in{padding:10px 14px}
 .wkc:last-child{border-right:0}
 .blk{position:absolute;left:4px;right:4px;border-radius:10px;padding:5px 8px;font-size:11px;line-height:1.25;overflow:hidden;text-align:left;background:var(--blush-s);border-left:3px solid var(--esp);color:var(--ink)}
 .blk b{font-size:11.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk.bk{background:repeating-linear-gradient(135deg,#EFE9E6 0 6px,#F7F3F1 6px 12px);border-left:3px solid #CFC5C1;color:#8C8497;pointer-events:none;z-index:0}
+.calbar{gap:8px;flex-wrap:wrap}.calbar .segc{width:200px}
+@media (max-width:600px){.calbar{width:100%;margin-top:12px}.calbar .segc{width:100%}.calbar .btn{flex:1}}
+.bkrow{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;border-radius:18px;background:repeating-linear-gradient(135deg,#F1ECE9 0 8px,#F8F5F3 8px 16px);color:#6F6676;font-weight:600;font-size:15px}
+.bkrow .tm{font-weight:800;color:var(--ink);min-width:48px}
+.ctf{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#8C8497;flex:1;min-width:130px}
+.ctf input,.ctf select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid var(--line);padding:0 12px;background:#fff;color:var(--ink);font-family:inherit;width:100%;box-sizing:border-box}
 .blk.new{background:#fff;border:1px dashed var(--taupe);border-left:3px solid var(--taupe)}
 .blk.done{background:#F3F0EF;border-left-color:#C8BFBC;color:#7F778A}
 .blk.noshow{background:var(--bad-s);border-left-color:var(--bad)}
@@ -1128,10 +1135,13 @@ function lists(){
   return L;
 }
 const lcount=L=>L.dormant.length+L.due.length+L.ending.length+L.review.length;
-const isOff=d=>(S.settings.off||[]).includes(d.getDay());
+/* закрытое время: перерыв каждый день, разовые часы, выходные и отпуск (29.11) */
+const offRange=date=>(S.closed||[]).find(x=>x.t1==null&&date>=x.d1&&date<=x.d2);
+const isOff=d=>(S.settings.off||[]).includes(d.getDay())||!!offRange(iso(d));
+function blocksOn(date){const r=[];(S.settings.brk||[]).forEach(b=>r.push({f:b.f,t:b.t,n:'Перерыв'}));(S.closed||[]).forEach(x=>{if(x.t1!=null&&x.d1===date)r.push({f:x.t1,t:x.t2,n:x.note||'Время закрыто',id:x.id})});return r.sort((a,b)=>a.f-b.f)}
 function slotsFor(date,dur,ignore){
   const d=pd(date);if(isOff(d)||date<TODAY)return[];
-  const busy=S.appts.filter(a=>a.date===date&&a.id!==ignore&&['ok','new','done'].includes(a.status)).map(a=>[tm(a.time),tm(a.time)+a.dur]);
+  const busy=S.appts.filter(a=>a.date===date&&a.id!==ignore&&['ok','new','done'].includes(a.status)).map(a=>[tm(a.time),tm(a.time)+a.dur]).concat(blocksOn(date).map(b=>[b.f,b.t]));
   const o=[];for(let m=S.settings.open*60;m+dur<=S.settings.close*60;m+=30){
     if(date===TODAY&&m<nowMin()+60)continue;if(!busy.some(([a,b])=>m<b&&m+dur>a))o.push(mt(m))}
   return o;
@@ -1510,7 +1520,7 @@ function lineChart(){
 function gaps(date){
   if(isOff(pd(date)))return[];
   const o=S.settings.open*60,cl=S.settings.close*60;
-  const busy=S.appts.filter(a=>a.date===date&&['ok','new','done'].includes(a.status)).map(a=>[tm(a.time),tm(a.time)+a.dur]).sort((a,b)=>a[0]-b[0]);
+  const busy=S.appts.filter(a=>a.date===date&&['ok','new','done'].includes(a.status)).map(a=>[tm(a.time),tm(a.time)+a.dur]).concat(blocksOn(date).map(b=>[b.f,b.t])).sort((a,b)=>a[0]-b[0]);
   const g=[];let cur=o;if(date===TODAY)cur=Math.max(o,nowMin()+60);
   busy.forEach(([a,b])=>{const st=Math.ceil(cur/30)*30;if(a-st>=30)g.push([st,a]);cur=Math.max(cur,b)});{const st=Math.ceil(cur/30)*30;if(cl-st>=30)g.push([st,cl])}return g;
 }
@@ -1583,10 +1593,29 @@ function aOverview(){
   <div class="g2e"><div class="card"><div class="h2">Откуда клиенты</div>
     <div class="col" style="margin-top:14px;gap:12px">${sl.map(([k,v])=>`<div><div class="row between sm"><span>${k}</span><b>${v}</b></div><div class="bar3" style="height:8px;margin-top:5px"><i style="width:${v/smax*100}%"></i></div></div>`).join('')}</div></div></div></div>`;
 }
+const tOpts=(v,from,to)=>{let o='';for(let m=from;m<=to;m+=30)o+=`<option value="${m}" ${m===v?'selected':''}>${mt(m)}</option>`;return o};
+function ctModal(){const k=U.ct;const O=S.settings.open*60,CL=S.settings.close*60;
+  modal(`<div class="row between"><div class="h2">Закрыть время</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
+  <div class="segc" data-i="${k.k==='h'?0:1}" style="margin:16px 0"><button class="${k.k==='h'?'on':''}" data-act="ctKind" data-v="h">Часы</button><button class="${k.k==='d'?'on':''}" data-act="ctKind" data-v="d">Дни или отпуск</button></div>
+  ${k.k==='h'?`<div class="row wrap" style="gap:10px"><label class="ctf">День<input type="date" value="${k.d1}" min="${TODAY}" data-ct="d1"></label></div>
+   <div class="row" style="gap:10px;margin-top:10px"><label class="ctf">С<select data-ct="t1">${tOpts(k.t1,O,CL-30)}</select></label><label class="ctf">До<select data-ct="t2">${tOpts(k.t2,O+30,CL)}</select></label></div>`
+  :`<div class="row" style="gap:10px"><label class="ctf">С<input type="date" value="${k.d1}" min="${TODAY}" data-ct="d1"></label><label class="ctf">По<input type="date" value="${k.d2}" min="${k.d1}" data-ct="d2"></label></div>`}
+  <label class="ctf" style="margin-top:10px">Подпись, по желанию<input placeholder="${k.k==='h'?'Например, по делам':'Например, отпуск'}" value="${esc(k.note)}" data-ct="note"></label>
+  ${(()=>{const n=S.appts.filter(a=>['ok','new'].includes(a.status)&&(k.k==='h'?a.date===k.d1&&tm(a.time)<k.t2&&tm(a.time)+a.dur>k.t1:a.date>=k.d1&&a.date<=k.d2)).length;return n?`<div class="sm" style="margin-top:12px;color:#B4532A">На это время уже ${n} ${plural(n,'запись','записи','записей')}. Они останутся, перенесите их отдельно</div>`:''})()}
+  <button class="btn dk" style="width:100%;margin-top:18px" data-act="ctSave">Закрыть</button>
+  <div class="xs mut" style="margin-top:10px;text-align:center">Клиенты не смогут записаться на это время</div>`)}
+function hrsModal(){const st=S.settings;const b=(st.brk||[])[0];
+  modal(`<div class="row between"><div class="h2">Часы работы</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
+  <div class="row" style="gap:10px;margin-top:16px"><label class="ctf">Начало<select data-hrs="open">${[...Array(15)].map((_,i)=>i+7).map(h=>`<option value="${h}" ${h===st.open?'selected':''}>${pad(h)}:00</option>`).join('')}</select></label><label class="ctf">Конец<select data-hrs="close">${[...Array(15)].map((_,i)=>i+10).map(h=>`<option value="${h}" ${h===st.close?'selected':''}>${h===24?'24:00':pad(h)+':00'}</option>`).join('')}</select></label></div>
+  <div class="xs mut" style="margin:16px 0 8px">Выходные каждую неделю</div>
+  <div class="row wrap" style="gap:6px">${[1,2,3,4,5,6,0].map(d=>`<button class="chip ${(st.off||[]).includes(d)?'on':''}" data-act="offDay" data-v="${d}" style="min-height:44px;min-width:48px">${WD[d]}</button>`).join('')}</div>
+  <div class="row between" style="margin:18px 0 8px"><div class="b">Перерыв каждый день</div><button class="btn sm" data-act="brkTog">${b?'Убрать':'Добавить'}</button></div>
+  ${b?`<div class="row" style="gap:10px"><label class="ctf">С<select data-brk="f">${tOpts(b.f,st.open*60,st.close*60-30)}</select></label><label class="ctf">До<select data-brk="t">${tOpts(b.t,st.open*60+30,st.close*60)}</select></label></div>`:''}
+  <button class="btn dk" style="width:100%;margin-top:20px" data-act="closeM">Готово</button>`)}
 function aCalendar(){
   if(!U.cv)U.cv=innerWidth<900?'day':'week';
   const req=S.appts.filter(a=>a.status==='new'&&a.date>=TODAY).sort(byDT);
-  const head=`<div class="row between wrap"><div><div class="eyebrow">Расписание</div><div class="atitle">Календарь</div></div><div class="row"><div class="segc" data-i="${U.cv==='day'?0:1}" style="width:200px"><button class="${U.cv==='day'?'on':''}" data-act="cv" data-v="day">День</button><button class="${U.cv==='week'?'on':''}" data-act="cv" data-v="week">Неделя</button></div><button class="btn dk hide-m" data-act="newAppt">${ic('plus',18)} Запись</button></div></div>
+  const head=`<div class="row between wrap"><div><div class="eyebrow">Расписание</div><div class="atitle">Календарь</div></div><div class="row calbar"><div class="segc" data-i="${U.cv==='day'?0:1}"><button class="${U.cv==='day'?'on':''}" data-act="cv" data-v="day">День</button><button class="${U.cv==='week'?'on':''}" data-act="cv" data-v="week">Неделя</button></div><button class="btn" style="white-space:nowrap" data-act="ctOpen">Закрыть время</button><button class="ib" data-act="hrsOpen" aria-label="Часы работы">${ic('clock',18)}</button><button class="btn dk hide-m" data-act="newAppt">${ic('plus',18)} Запись</button></div></div>
   ${req.length?`<div class="card" style="margin-top:16px"><div class="row between" style="margin-bottom:6px"><div class="h2">Новые заявки · ${req.length}</div>${req.length>2?`<button class="link" data-act="rqAll">${U.rqAll?'Свернуть':'Все'}</button>`:''}</div>${req.slice(0,U.rqAll?99:2).map(a=>{const c=C(a.cid);return `<div class="li wrap"><div class="grow" style="min-width:170px"><div class="b">${esc(c.name)}</div><div class="xs mut">${fdw(a.date)}, ${a.time} · ${zn(a.zones)}${a.bonusUsed?' · бонусами '+num(a.bonusUsed):''}</div></div><div class="row" style="gap:6px">${apBtns(a,1)}</div></div>`}).join('')}</div>`:''}`;
   return head+(U.cv==='day'?calDay():calWeek());
 }
@@ -1594,11 +1623,12 @@ function calDay(){
   const d=U.ad||TODAY;const start=add(T,-3);const strip=[...Array(21)].map((_,i)=>iso(add(start,i)));
   const ap=S.appts.filter(a=>a.date===d&&a.status!=='cancel').sort(byDT);
   const items=[];if(!isOff(pd(d))){
-    const g=gaps(d);ap.forEach(a=>items.push({t:tm(a.time),a}));g.forEach(([x,y])=>items.push({t:x,g:[x,y]}));items.sort((p,q)=>p.t-q.t);}
+    const g=gaps(d);ap.forEach(a=>items.push({t:tm(a.time),a}));g.forEach(([x,y])=>items.push({t:x,g:[x,y]}));blocksOn(d).forEach(b=>items.push({t:b.f,b}));items.sort((p,q)=>p.t-q.t);}
   const sum=ap.filter(a=>a.status!=='noshow').reduce((s,a)=>s+a.sum,0);
   return `<div class="dstrip" style="margin:16px 0 12px">${strip.map(s=>{const x=pd(s);const n=S.appts.filter(a=>a.date===s&&['ok','new','done'].includes(a.status)).length;return `<button class="db ${s===d?'on':''} ${s===TODAY?'td':''}" data-act="ad" data-v="${s}"><span>${WD[x.getDay()]}</span><b>${x.getDate()}</b><i>${isOff(x)?'вых':n||'—'}</i></button>`}).join('')}</div>
   <div class="row between" style="margin-bottom:10px"><div class="h2">${fdl(d)[0].toUpperCase()+fdl(d).slice(1)}</div><span class="sm mut">${ap.length} ${plural(ap.length,'запись','записи','записей')}${sum?' · '+rub(sum):''}</span></div>
-  ${isOff(pd(d))?'<div class="card mut" style="text-align:center">Выходной</div>':`<div class="col" style="gap:10px">${items.map(it=>{
+  ${isOff(pd(d))?(()=>{const r=offRange(d);return `<div class="card col" style="text-align:center;align-items:center;gap:10px"><div class="b">${r?esc(r.note||'Выходной'):'Выходной'}</div>${r&&r.d1!==r.d2?`<div class="sm mut">${fd(r.d1)} – ${fd(r.d2)}</div>`:''}${r?`<button class="btn" data-act="unclose" data-id="${r.id}">Открыть ${r.d1!==r.d2?'дни':'день'}</button>`:'<div class="sm mut">Выходной каждую неделю, меняется в часах работы</div>'}</div>`})():`<div class="col" style="gap:10px">${items.map(it=>{
+    if(it.b){const b=it.b;return `<div class="bkrow"><span class="tm">${mt(b.f)}</span><span class="grow">${esc(b.n)} до ${mt(b.t)}</span>${b.id?`<button class="btn sm" data-act="unclose" data-id="${b.id}">Открыть</button>`:''}</div>`}
     if(it.g){const[x,y]=it.g;return `<button class="gap" data-act="newAppt" data-date="${d}" data-time="${mt(x)}"><span class="tm">${mt(x)}</span><span class="grow">Свободно до ${mt(y)} · ${Math.floor((y-x)/60)?Math.floor((y-x)/60)+' ч ':''}${(y-x)%60?(y-x)%60+' мин':''}</span>${ic('plus',18)}</button>`}
     const a=it.a,c=C(a.cid);return `<div class="tday ${a.status}" style="background:#fff;border-radius:18px;box-shadow:var(--sh);padding:14px"><div class="tm">${a.time}<div class="xs mut" style="font-weight:600">${mt(tm(a.time)+a.dur)}</div></div><div class="grow" data-act="apptM" data-id="${a.id}" style="cursor:pointer"><div class="b">${esc(c.name)}</div><div class="xs mut">${zn(a.zones)} · ${a.session===1?'первый визит':'сеанс '+a.session+'/'+c.course.total} · ${rub(a.sum)}</div><div style="margin-top:6px">${stChip(a)}</div></div><div class="col" style="gap:6px;align-items:flex-end">${apBtns(a,1)}</div></div>`}).join('')}</div>`}`;
 }
@@ -1611,9 +1641,9 @@ function calWeek(){
    <div class="wkh"></div>${days.map(s=>`<button class="wkh ${s===TODAY?'td':''}" data-act="ad" data-v="${s}">${WD[pd(s).getDay()]}<b>${pd(s).getDate()}</b></button>`).join('')}
    <div class="wkt" style="height:${(cl-o)*hpx}px">${[...Array(cl-o)].map((_,i)=>`<span style="top:${i*hpx}px">${i?pad(o+i)+':00':''}</span>`).join('')}</div>
    ${days.map(s=>`<div class="wkc" style="height:${(cl-o)*hpx}px">${S.appts.filter(a=>a.date===s&&a.status!=='cancel').map(a=>{const c=C(a.cid);const top=(tm(a.time)-o*60)*hpx/60,h=Math.max(26,a.dur*hpx/60-3);
-     return `<button class="blk ${a.status==='new'?'new':a.status==='done'?'done':a.status==='noshow'?'noshow':''}" style="top:${top}px;height:${h}px" data-act="apptM" data-id="${a.id}"><b>${a.time} ${esc(short(c.name))}</b>${h>40?`<span>${zn(a.zones)}</span>`:''}</button>`}).join('')}</div>`).join('')}
+     return `<button class="blk ${a.status==='new'?'new':a.status==='done'?'done':a.status==='noshow'?'noshow':''}" style="top:${top}px;height:${h}px" data-act="apptM" data-id="${a.id}"><b>${a.time} ${esc(short(c.name))}</b>${h>40?`<span>${zn(a.zones)}</span>`:''}</button>`}).join('')}${isOff(pd(s))?`<div class="blk bk" style="top:0;bottom:0"><b>${esc((offRange(s)||{}).note||'Выходной')}</b></div>`:blocksOn(s).map(b=>`<div class="blk bk" style="top:${(b.f-o*60)*hpx/60}px;height:${Math.max(22,(b.t-b.f)*hpx/60-3)}px"><b>${esc(b.n)}</b></div>`).join('')}</div>`).join('')}
   </div></div>
-  <div class="row xs mut wrap" style="margin-top:10px;gap:14px"><span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:3px;background:var(--blush-s);border-left:3px solid var(--esp)"></i>подтверждена</span><span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:3px;border:1px dashed var(--taupe)"></i>заявка</span><span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:3px;background:#F3F0EF"></i>прошла</span><span>Вс — выходной · нажмите на день, чтобы открыть его</span></div>`;
+  <div class="row xs mut wrap" style="margin-top:10px;gap:14px"><span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:3px;background:var(--blush-s);border-left:3px solid var(--esp)"></i>подтверждена</span><span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:3px;border:1px dashed var(--taupe)"></i>заявка</span><span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:3px;background:#F3F0EF"></i>прошла</span><span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:3px;background:repeating-linear-gradient(135deg,#EFE9E6 0 4px,#F7F3F1 4px 8px)"></i>закрыто</span><span>Нажмите на день, чтобы открыть его</span></div>`;
 }
 function apptModal(id){
   const a=S.appts.find(x=>x.id===id);const c=C(a.cid);
@@ -1665,24 +1695,29 @@ function aMsg(){
   <div class="card col" style="margin-top:16px"><div class="h2">Шаблон: ${tabs.find(x=>x[0]===k)[1].toLowerCase()}</div><textarea class="in" style="min-height:90px" data-tpl="${k}">${esc(S.settings.tpl[k])}</textarea><div class="xs mut">{имя}, {сеанс}, {зоны}, {когда}, {ссылка} подставляются сами. Финальные тексты напишем голосом Тани.</div></div>`;
 }
 /* новая запись: шторка в несколько касаний */
-function naRes(){const q=U.na.q.trim().toLowerCase();const r=(q?S.clients.filter(c=>c.name.toLowerCase().includes(q)):lists().due.concat(S.clients)).filter((c,i,a)=>a.indexOf(c)===i).slice(0,6);
-  return r.map(c=>`<button class="pickc" data-act="naPick" data-id="${c.id}"><span class="ava" style="width:34px;height:34px;font-size:13px">${ini(c.name)}</span><span class="grow" style="text-align:left"><b class="sm">${esc(c.name)}</b><span class="xs mut" style="display:block">${zn(c.course.zones)} · ${c.course.done}/${c.course.total}</span></span></button>`).join('')||'<div class="xs mut">Никого не нашлось</div>'}
+function naRes(){const q=U.na.q.trim().toLowerCase();const qd=digits(q).replace(/^[78](?=\d{10}$)/,'');const r=(q?S.clients.filter(c=>c.name.toLowerCase().includes(q)||(qd.length>=3&&digits(c.phone).includes(qd))):lists().due.concat(S.clients)).filter((c,i,a)=>a.indexOf(c)===i).slice(0,6);
+  const nb=`<button class="pickc" data-act="naNew"><span class="ava" style="width:34px;height:34px;font-size:18px">+</span><span class="grow" style="text-align:left"><b class="sm">Новый клиент${q&&!qd.length?': '+esc(U.na.q.trim()):''}</b><span class="xs mut" style="display:block">Имя и телефон, остальное потом</span></span></button>`;
+  return r.map(c=>`<button class="pickc" data-act="naPick" data-id="${c.id}"><span class="ava" style="width:34px;height:34px;font-size:13px">${ini(c.name)}</span><span class="grow" style="text-align:left"><b class="sm">${esc(c.name)}</b><span class="xs mut" style="display:block">${c.phone?fmtPhone(digits(c.phone).slice(-10))+' · ':''}${zn(c.course.zones)||'новый'}</span></span></button>`).join('')+nb}
 function naRender(){
   const n=U.na;const c=n.cid?C(n.cid):null;const dur=zsum(n.zones,'dur'),price=zsum(n.zones,'price');
   const strip=[...Array(21)].map((_,i)=>iso(add(T,i)));const sl=n.zones.length?slotsFor(n.date,dur):[];
   if(n.time&&!sl.includes(n.time))n.time='';
+  const w=n.nw;
   const h=`<div class="row between"><div class="h2">Новая запись</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
   <div class="xs mut" style="margin:14px 0 6px">Клиент</div>
-  ${c?`<div class="flat row"><span class="ava" style="width:40px;height:40px;font-size:14px">${ini(c.name)}</span><div class="grow"><div class="b">${esc(c.name)}</div><div class="xs mut">курс ${c.course.done}/${c.course.total}</div></div><button class="btn sm" data-act="naPick" data-id="">Сменить</button></div>`
+  ${w?`<div class="col" style="gap:10px"><label class="ctf">Имя<input data-nw="name" value="${esc(w.name)}" placeholder="Как зовут" autocomplete="off"></label><label class="ctf">Телефон<input data-nw="phone" type="tel" inputmode="tel" value="${esc(w.phone)}" placeholder="+7 900 000-00-00"></label>
+   <div class="segc" data-i="${w.male?1:0}"><button class="${w.male?'':'on'}" data-act="nwG" data-v="0">Она</button><button class="${w.male?'on':''}" data-act="nwG" data-v="1">Он</button></div>
+   <button class="link" style="align-self:flex-start" data-act="nwCancel">Выбрать из списка</button></div>`
+  :c?`<div class="flat row"><span class="ava" style="width:40px;height:40px;font-size:14px">${ini(c.name)}</span><div class="grow"><div class="b">${esc(c.name)}</div><div class="xs mut">курс ${c.course.done}/${c.course.total}</div></div><button class="btn sm" data-act="naPick" data-id="">Сменить</button></div>`
    :`<label class="search">${ic('search',18)}<input placeholder="Начните вводить имя" data-nq="1" value="${esc(n.q)}"></label><div id="naRes" class="col" style="gap:6px;margin-top:8px">${naRes()}</div>`}
-  ${c?`<div class="xs mut" style="margin:16px 0 6px">Зоны</div><div class="row wrap" style="gap:6px">${[['laser','Лазер'],['wax','Воск и сахар']].map(([m,t])=>`<div class="xs mut" style="width:100%;margin-top:4px">${t}</div>`+S.zones.filter(z=>!z.hide&&z.m===m&&(z.g==='a'||z.g===(c.male?'m':'f'))).map(z=>`<button class="chip ${n.zones.includes(z.id)?'on':''}" data-act="naZone" data-id="${z.id}">${z.sh||z.name}</button>`).join('')).join('')}</div>
+  ${(c||w)?`<div class="xs mut" style="margin:16px 0 6px">Зоны</div><div class="row wrap" style="gap:6px">${[['laser','Лазер'],['wax','Воск и сахар']].map(([m,t])=>`<div class="xs mut" style="width:100%;margin-top:4px">${t}</div>`+S.zones.filter(z=>!z.hide&&z.m===m&&(z.g==='a'||z.g===((c?c.male:w.male)?'m':'f'))).map(z=>`<button class="chip ${n.zones.includes(z.id)?'on':''}" data-act="naZone" data-id="${z.id}">${z.sh||z.name}</button>`).join('')).join('')}</div>
   <div class="xs mut" style="margin:16px 0 6px">День</div><div class="dstrip">${strip.map(s=>{const x=pd(s);const k=n.zones.length?slotsFor(s,dur).length:0;return `<button class="db ${s===n.date?'on':''} ${k?'':'off'}" data-act="naDate" data-v="${s}"><span>${WD[x.getDay()]}</span><b>${x.getDate()}</b><i>${isOff(x)?'вых':k?k+' окон':'нет'}</i></button>`}).join('')}</div>
   <div class="xs mut" style="margin:16px 0 6px">Время</div>${sl.length?`<div class="slots">${sl.map(t=>`<button class="slot ${n.time===t?'on':''}" data-act="naTime" data-v="${t}">${t}</button>`).join('')}</div>`:'<div class="sm mut">В этот день окон нет</div>'}
   <div class="row between" style="margin-top:18px"><div><div class="xs mut">${n.time?fdw(n.date)+', '+n.time+' · '+dur+' мин':'Выберите время'}</div><div class="h2">${rub(price)}</div></div><button class="btn dk" data-act="naSave" ${n.time&&n.zones.length?'':'disabled'}>Записать</button></div>`:''}`;
   const m=document.querySelector('.ov-m .modal');if(m){const st=m.scrollTop;m.innerHTML=h;m.scrollTop=st}else modal(h);
   centerStrip();
 }
-function newAppt(cid,date,time){U.na={cid:cid||'',zones:cid?[...C(cid).course.zones]:[],date:date||(U.ad&&U.ad>=TODAY?U.ad:TODAY),time:time||'',q:''};naRender()}
+function newAppt(cid,date,time){const o=U.na;if(!cid&&!date&&!time&&o&&!o.done&&(o.cid||o.nw||o.zones.length)){naRender();toast('Продолжаем незаконченную запись');return}U.na={cid:cid||'',zones:cid?[...C(cid).course.zones]:[],date:date||(U.ad&&U.ad>=TODAY?U.ad:TODAY),time:time||'',q:''};naRender()}
 
 function aServices(){
   return `<div><div class="eyebrow">Прайс</div><div class="atitle">Услуги и курсы</div></div>
@@ -1827,6 +1862,18 @@ const A={
   copyTxt:d=>copy(d.t),
   av:d=>{U.av=d.v;scrollTo(0,0);render()},
   sg:d=>{U.g=d.v;render()},
+  ctOpen:()=>{const d=U.ad&&U.ad>=TODAY?U.ad:TODAY;U.ct={k:'h',d1:d,d2:d,t1:14*60,t2:15*60,note:''};ctModal()},
+  ctKind:d=>{U.ct.k=d.v;ctModal()},
+  ctSave:()=>{const k=U.ct;if(k.k==='h'&&k.t2<=k.t1){toast('Конец должен быть позже начала');return}if(k.k==='d'&&k.d2<k.d1){toast('Последний день раньше первого');return}
+    S.closed=S.closed||[];const x={id:'x'+Date.now().toString(36),d1:k.d1,d2:k.k==='h'?k.d1:k.d2,t1:k.k==='h'?k.t1:null,t2:k.k==='h'?k.t2:null,note:k.note.trim()};S.closed.push(x);
+    save();closeM();U.ad=k.d1;render();toast(k.k==='h'?`Закрыто ${fdw(k.d1)}, ${mt(k.t1)}–${mt(k.t2)}`:(k.d1===k.d2?`${cap(fdw(k.d1))}: выходной`:`Закрыто с ${fd(k.d1)} по ${fd(k.d2)}`),()=>{S.closed=S.closed.filter(y=>y.id!==x.id)})},
+  unclose:d=>{const x=(S.closed||[]).find(y=>y.id===d.id);if(!x)return;S.closed=S.closed.filter(y=>y!==x);save();render();toast('Время снова открыто',()=>{S.closed.push(x)})},
+  hrsOpen:()=>hrsModal(),
+  naNew:()=>{const q=U.na.q.trim();const qd=digits(q);U.na.nw={name:qd.length>=3?'':q,phone:qd.length>=3?q:'',male:false};U.na.cid='';U.na.zones=[];naRender();setTimeout(()=>document.querySelector('[data-nw=name]')?.focus(),50)},
+  nwG:d=>{U.na.nw.male=d.v==='1';U.na.zones=[];naRender()},
+  nwCancel:()=>{U.na.nw=null;U.na.zones=[];naRender()},
+  offDay:d=>{const v=+d.v;const o=S.settings.off=S.settings.off||[];const i=o.indexOf(v);i<0?o.push(v):o.splice(i,1);save();hrsModal();render()},
+  brkTog:()=>{S.settings.brk=(S.settings.brk||[]).length?[]:[{f:14*60,t:14*60+30}];save();hrsModal();render()},
   wk:d=>{U.wk=+d.v===0?0:U.wk+(+d.v);render()},
   msgTab:d=>{U.mt=d.v;U.av='msg';render()},
   apptM:d=>apptModal(d.id),
@@ -1845,11 +1892,18 @@ const A={
   finDel:d=>{const L0=[...S.fin[d.v]];S.fin[d.v]=S.fin[d.v].filter(x=>x.id!==d.id);save();render();toast('Операция удалена',()=>{S.fin[d.v]=L0})},
   aSt:d=>{const a=S.appts.find(x=>x.id===d.id);const un=snap(a);a.status=d.v;if(d.v==='done')earn(a);putAppt(a);save();closeM();render();toast({ok:'Запись подтверждена, клиент получит уведомление',done:'Визит отмечен, бонусы начислены',noshow:'Отмечено: не пришли',cancel:'Заявка отклонена'}[d.v],un)},
   newAppt:d=>newAppt(d.id||'',d.date,d.time),
-  naPick:d=>{const n=U.na;n.cid=d.id;n.zones=d.id?[...C(d.id).course.zones]:[];n.q='';naRender()},
+  naPick:d=>{const n=U.na;n.nw=null;n.cid=d.id;n.zones=d.id?[...C(d.id).course.zones]:[];n.q='';naRender()},
   naZone:d=>{const z=U.na.zones;const i=z.indexOf(d.id);i<0?z.push(d.id):z.splice(i,1);naRender()},
   naDate:d=>{U.na.date=d.v;U.na.time='';naRender()},
   naTime:d=>{U.na.time=d.v;naRender()},
-  naSave:()=>{const n=U.na,c=C(n.cid);if(!c||!n.time||!n.zones.length){toast('Выберите клиента, зоны и время');return}
+  naSave:()=>{const n=U.na;let c=C(n.cid);
+    if(!c&&n.nw){const nm=n.nw.name.trim().replace(/\s+/g,' ');const ph=digits(n.nw.phone).replace(/^[78](?=\d{10}$)/,'');
+      if(nm.length<2){toast('Напишите имя');document.querySelector('[data-nw=name]')?.focus();return}
+      if(ph&&ph.length!==10){toast('В номере должно быть 10 цифр после +7');document.querySelector('[data-nw=phone]')?.focus();return}
+      const dup=ph&&S.clients.find(x=>digits(x.phone).endsWith(ph));if(dup){n.nw=null;n.cid=dup.id;naRender();toast('Этот номер уже есть: '+dup.name);return}
+      if(!n.time||!n.zones.length){toast('Выберите зоны и время');return}
+      c={id:'c'+Date.now().toString(36),name:nm,male:!!n.nw.male,phone:ph?'+7'+ph:'',src:'',refBy:'',note:'',bonus:0,code:'T'+(1000+S.clients.length*37),review:false,course:{zones:[...n.zones],total:0,done:0,price:0}};S.clients.push(c);n.cid=c.id}
+    if(!c||!n.time||!n.zones.length){toast('Выберите клиента, зоны и время');return}n.done=true;
     S.appts.push({id:newId(),cid:c.id,date:n.date,time:n.time,zones:[...n.zones],dur:zsum(n.zones,'dur'),sum:zsum(n.zones,'price'),status:'ok',bonusUsed:0,session:Math.min(c.course.done+1,c.course.total)});putAppt(S.appts[S.appts.length-1]);
     const o=S.outreach.filter(o=>o.cid===c.id&&!o.booked).pop();if(o)o.booked=true;
     save();closeM();U.av='sch';U.cv='day';U.ad=n.date;scrollTo(0,0);render();toast('Записано: '+first(c.name)+', '+fdw(n.date)+' '+n.time)},
@@ -1871,6 +1925,10 @@ document.addEventListener('input',e=>{
   if(t.dataset.nq){U.na.q=t.value;const r=document.getElementById('naRes');if(r)r.innerHTML=naRes();return}
   if(t.dataset.tpl){S.settings.tpl[t.dataset.tpl]=t.value;save()}
   if(t.dataset.note){C(t.dataset.note).note=t.value;save()}
+  if(t.dataset.nw&&U.na&&U.na.nw){U.na.nw[t.dataset.nw]=t.value}
+  if(t.dataset.ct&&U.ct){const f=t.dataset.ct;U.ct[f]=f[0]==='t'?+t.value:t.value;if(f==='d1'&&U.ct.d2<U.ct.d1)U.ct.d2=U.ct.d1;if(f!=='note')ctModal()}
+  if(t.dataset.hrs){S.settings[t.dataset.hrs]=+t.value;if(S.settings.close<=S.settings.open)S.settings.close=S.settings.open+1;save();hrsModal();render()}
+  if(t.dataset.brk){const b=S.settings.brk[0];b[t.dataset.brk]=+t.value;if(b.t<=b.f)b.t=b.f+30;save();hrsModal();render()}
 });
 document.addEventListener('change',e=>{
   const t=e.target;
