@@ -1869,7 +1869,7 @@ function aClients(){
   const F={all:()=>true,course:c=>{const l=lastV(c.id);return c.course.done<c.course.total&&l&&dd(TODAY,l)<S.settings.dormant},dormant:c=>{const l=lastV(c.id);return l&&dd(TODAY,l)>=S.settings.dormant&&!upc(c.id).length},fresh:c=>c.course.done<=1,done:c=>c.course.done>=c.course.total};
   const cnt=k=>S.clients.filter(F[k]).length;
   const list=S.clients.filter(F[f]).filter(c=>!q||c.name.toLowerCase().includes(q)||c.phone.includes(q)).sort((a,b)=>(lastV(b.id)||'').localeCompare(lastV(a.id)||''));
-  return `<div class="row between wrap"><div><div class="eyebrow">База</div><div class="atitle">Клиенты · ${S.clients.length}</div></div></div>
+  return `<div class="row between wrap" style="gap:10px;align-items:flex-end"><div><div class="eyebrow">База</div><div class="atitle">Клиенты · ${S.clients.length}</div></div><button class="btn sm" data-act="expOpen">${ic('copy',15)} В таблицу</button></div>
   <label class="search" style="margin-top:14px">${ic('search',18)}<input placeholder="Имя или телефон" data-inp="aq" value="${esc(U.aq)}"></label>
   ${(n=>n?`<button class="vc3" style="display:flex;flex-direction:row;align-items:center;gap:12px;width:100%;margin-top:12px;text-align:left;padding:14px 16px" data-act="dupOpen"><span class="tpi">${ic('users',19)}</span><span class="grow"><span class="b">Похожие карточки · ${n}</span><span class="xs mut" style="display:block">Один номер или одно имя: проверьте, не дубли ли это</span></span><span class="mut">${ic('right',16)}</span></button>`:'')(dupPairs().length)}
   <div class="fchips" style="margin:12px 0">${[['all','Все'],['course','В курсе'],['dormant','Давно не были'],['fresh','Новые'],['done','Курс пройден']].map(([k,t])=>`<button class="${f===k?'on':''}" data-act="cf" data-v="${k}">${t} · ${cnt(k)}</button>`).join('')}</div>
@@ -1911,6 +1911,20 @@ function dupPairs(){
   S.clients.forEach(c=>{const p=ph11(c);if(p)(by['p'+p]=by['p'+p]||[]).push(c);const n=nName(c.name);if(n.split(' ').length>1)(by['n'+n]=by['n'+n]||[]).push(c)});
   Object.entries(by).forEach(([k,g])=>{if(g.length<2)return;for(let i=1;i<g.length;i++){const key=[g[0].id,g[i].id].sort().join();if(seen.has(key)||(S.dupNo||[]).includes(key))continue;seen.add(key);out.push({a:g[0],b:g[i],why:k[0]==='p'?'один номер':'одно имя'})}});
   return out;
+}
+/* выгрузка в таблицу (30.11): на сервере файл отдаёт сервер, в демо собирается здесь */
+function expModal(){
+  const b=(w,t,sub)=>SRV.on?`<a class="pickc" style="text-decoration:none;color:inherit" href="/api/admin/export?what=${w}" download><span class="tpi">${ic('copy',18)}</span><span class="grow"><b class="sm">${t}</b><span class="xs mut" style="display:block">${sub}</span></span></a>`:`<button class="pickc" data-act="expDemo" data-v="${w}"><span class="tpi">${ic('copy',18)}</span><span class="grow" style="text-align:left"><b class="sm">${t}</b><span class="xs mut" style="display:block">${sub}</span></span></button>`;
+  modal(`<div class="row between"><div class="h2">Выгрузить в таблицу</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
+  <div class="sm mut" style="margin:6px 0 14px">Файл откроется в Excel, Numbers или Google Таблицах. В нём телефоны клиентов: храните его только у себя</div>
+  <div class="col" style="gap:8px">${b('clients','Клиенты','Имя, телефон, связь, визиты, оплачено, бонусы')}${b('visits','Визиты','Дата, время, клиент, услуги, сумма, статус')}</div>`)}
+function expDemo(w){
+  const q=v=>{const x=v==null?'':String(v);return /[";\n]/.test(x)||/^[=+\-@]/.test(x)?'"'+(/^[=+\-@]/.test(x)?"'":'')+x.replace(/"/g,'""')+'"':x};
+  const ST={new:'заявка',ok:'подтверждена',done:'визит был',noshow:'не пришли',cancel:'отменена'};
+  const rows=w==='clients'?[['Имя','Телефон','Связь','Визитов','Последний визит','Оплачено, ₽','Бонусы','Заметка'],...S.clients.map(c=>[c.name,c.phone,chName(c.channel),visits(c.id).length,lastV(c.id)||'',visits(c.id).reduce((s,a)=>s+a.sum-(a.bonusUsed||0),0),c.bonus,c.note])]
+   :[['Дата','Время','Клиент','Услуги','Сумма, ₽','Бонусами, ₽','Статус'],...S.appts.slice().sort(byDT).reverse().map(a=>[a.date,a.time,(C(a.cid)||{}).name,zn(a.zones),a.sum,a.bonusUsed||0,ST[a.status]])];
+  const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=`epil-${w==='clients'?'klienty':'vizity'}-${TODAY}.csv`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Файл скачан. В демо данные выдуманные');
 }
 function dupModal(){
   const L=dupPairs();const card=c=>{const v=visits(c.id).length;return `<div class="grow" style="min-width:0"><div class="b nm3s">${esc(c.name)}</div><div class="xs mut">${ph11(c)?fmtPhone(ph11(c).slice(2)):'без телефона'} · визитов ${v} · бонусов ${num(c.bonus)}</div></div>`};
@@ -2150,7 +2164,7 @@ const A={
   sendTg:d=>{const p=ph11(C(d.id));const t=document.getElementById('msgT').innerText;if(!SRV.on){copy(t);toast('В демо Telegram не открывается, текст скопирован');return}copy(t);setTimeout(()=>window.open('https://t.me/'+p,'_blank'),300)},
   sendSms:d=>{const p=ph11(C(d.id));const t=document.getElementById('msgT').innerText;if(!SRV.on){toast('В демо СМС не отправляются');return}location.href=`sms:${p}${isIOS?'&':'?'}body=${encodeURIComponent(t)}`},
   copyFor:d=>{copy(document.getElementById('msgT').innerText);setTimeout(()=>toast(`Текст скопирован, вставьте его в ${chName(d.v)}`),300)},
-  dupOpen:()=>dupModal(),mergeKeep:d=>mergeKeep(d.keep,d.drop),
+  dupOpen:()=>dupModal(),expOpen:()=>expModal(),expDemo:d=>expDemo(d.v),mergeKeep:d=>mergeKeep(d.keep,d.drop),
   dupNo:d=>{(S.dupNo||(S.dupNo=[])).push(d.v);if(SRV.on)try{localStorage.setItem('es_dupno',JSON.stringify(S.dupNo))}catch(e){}save();dupModal();render()},instX:()=>{try{localStorage.setItem('es_inst_x','1')}catch(e){}render();toast('Скрыла. Значок можно поставить из профиля')},
   instGo:async()=>{if(!instEv)return;instEv.prompt();const r=await instEv.userChoice.catch(()=>({}));instEv=null;closeM();if(r.outcome!=='accepted')toast('Можно поставить позже из профиля');render()},
   instCopy:()=>{copy(location.origin+location.pathname)},
