@@ -1090,7 +1090,7 @@ const zNew=(id,male)=>ZMAP[id]?ZMAP[id][male?1:0]:id;
 }
 
 /* ---------- свой сервер студии (29.11): включается, когда приложение открыто с сервера Тани, а не с github.io ---------- */
-const SRV={on:false,role:null,me:null,ap:{},cl:new Set(),set:'',closed:new Set(),sv:{},notes:{},slots:{},busy:0,tm:null};
+const SRV={on:false,role:null,me:null,ap:{},chs:{},cl:new Set(),set:'',closed:new Set(),sv:{},notes:{},slots:{},busy:0,tm:null};
 async function api(method,path,body){let r;try{r=await fetch(path,{method,headers:{'content-type':'application/json'},credentials:'same-origin',body:body?JSON.stringify(body):undefined})}catch(e){const x=new Error('Нет связи. Проверьте интернет и попробуйте ещё раз');x.status=0;throw x}
   let d={};try{d=await r.json()}catch(e){}if(!r.ok){const x=new Error(d.error||'Сервер не ответил, попробуйте ещё раз');x.status=r.status;throw x}return d}
 const zFromSrv=z=>({id:z.id,m:z.method,g:z.gender,img:z.method==='laser'?'studio-device.jpg':'studio-wax.jpg',sh:z.short,name:z.name,price:z.price,cp:z.course,dur:z.dur,int:z.intv,desc:z.descr,cx:/,| и /.test(z.short)?1:0});
@@ -1114,7 +1114,7 @@ async function srvLoad(){
   N.clients.forEach(c=>{const v=N.appts.filter(a=>a.cid===c.id&&a.status!=='cancel').sort(byDT);v.forEach((a,i)=>a.session=i+1);const l=v[v.length-1];if(l)c.course.zones=[...l.zones]});
   S=N;SRV.role=role;SRV.me=me;SRV.slots={};
   SRV.ap=Object.fromEntries(S.appts.map(a=>[a.id,JSON.stringify({status:a.status,date:a.date,time:a.time})]));
-  SRV.cl=new Set(S.clients.map(c=>c.id));SRV.closed=new Set(S.closed.map(x=>x.id));SRV.notes=Object.fromEntries(S.clients.map(c=>[c.id,c.note]));
+  SRV.cl=new Set(S.clients.map(c=>c.id));SRV.closed=new Set(S.closed.map(x=>x.id));SRV.notes=Object.fromEntries(S.clients.map(c=>[c.id,c.note]));SRV.chs=Object.fromEntries(S.clients.map(c=>[c.id,c.channel||'']));try{S.dupNo=JSON.parse(localStorage.getItem('es_dupno')||'[]')}catch(e){}
   SRV.sv=Object.fromEntries(S.zones.map(z=>[z.id,[z.price,z.cp,z.dur,z.int].join()]));
   {const cur={};SET_KEYS.forEach(k=>cur[k]=S.settings[k]);SRV.set=JSON.stringify(cur)}
   if(role==='master'){U.auth={role:'master',cid:''};U.mode=U.mPrev?'client':'admin';if(!U.av)U.av='ov'}
@@ -1184,6 +1184,7 @@ async function srvSync(){
     for(const x of S.closed||[])if(!SRV.closed.has(x.id)){const r=await api('POST','/api/admin/closed',{from:x.d1,to:x.d2,start:x.t1!=null?mt(x.t1):null,end:x.t2!=null?mt(x.t2):null,note:x.note});x.id=r.id;SRV.closed.add(r.id)}
     for(const z of S.zones){const k=[z.price,z.cp,z.dur,z.int].join();if(SRV.sv[z.id]!==undefined&&SRV.sv[z.id]!==k){await api('PUT','/api/admin/services/'+z.id,{price:z.price,course:z.cp,dur:z.dur,intv:z.int});SRV.sv[z.id]=k}}
     for(const c of S.clients)if(SRV.notes[c.id]!==undefined&&SRV.notes[c.id]!==c.note){await api('PATCH','/api/admin/clients/'+c.id,{note:c.note});SRV.notes[c.id]=c.note}
+    for(const c of S.clients)if(SRV.chs[c.id]!==undefined&&SRV.chs[c.id]!==c.channel){await api('PATCH','/api/admin/clients/'+c.id,{channel:c.channel});SRV.chs[c.id]=c.channel}
   }catch(e){srvFail(e)}
   finally{SRV.syncing=false;if(SRV.again){SRV.again=false;srvSync()}}
 }
@@ -1870,29 +1871,68 @@ function aClients(){
   const list=S.clients.filter(F[f]).filter(c=>!q||c.name.toLowerCase().includes(q)||c.phone.includes(q)).sort((a,b)=>(lastV(b.id)||'').localeCompare(lastV(a.id)||''));
   return `<div class="row between wrap"><div><div class="eyebrow">База</div><div class="atitle">Клиенты · ${S.clients.length}</div></div></div>
   <label class="search" style="margin-top:14px">${ic('search',18)}<input placeholder="Имя или телефон" data-inp="aq" value="${esc(U.aq)}"></label>
+  ${(n=>n?`<button class="vc3" style="display:flex;flex-direction:row;align-items:center;gap:12px;width:100%;margin-top:12px;text-align:left;padding:14px 16px" data-act="dupOpen"><span class="tpi">${ic('users',19)}</span><span class="grow"><span class="b">Похожие карточки · ${n}</span><span class="xs mut" style="display:block">Один номер или одно имя: проверьте, не дубли ли это</span></span><span class="mut">${ic('right',16)}</span></button>`:'')(dupPairs().length)}
   <div class="fchips" style="margin:12px 0">${[['all','Все'],['course','В курсе'],['dormant','Давно не были'],['fresh','Новые'],['done','Курс пройден']].map(([k,t])=>`<button class="${f===k?'on':''}" data-act="cf" data-v="${k}">${t} · ${cnt(k)}</button>`).join('')}</div>
   <div class="card" style="padding:4px 16px">${list.slice(0,60).map(c=>{const l=lastV(c.id);const u=upc(c.id)[0];return `<button class="li" style="width:100%;text-align:left" data-act="openC" data-id="${c.id}">${ring(c,46)}<div class="grow"><div class="b">${esc(c.name)}</div><div class="xs mut">${zn(c.course.zones)}</div><div class="xs" style="margin-top:3px;color:${u?'var(--ok)':l&&dd(TODAY,l)>=S.settings.dormant?'var(--mocha)':'var(--mut)'};font-weight:600">${u?'записана на '+fdw(u.date):l?'был визит '+fd(l):'—'}</div></div><div class="hide-m" style="text-align:right"><div class="b">${num(c.bonus)}</div><div class="xs mut">бонусов</div></div><span class="mut">${ic('right',16)}</span></button>`}).join('')||'<div class="mut" style="padding:14px 0">Никого не нашлось</div>'}
   ${list.length>60?`<div class="xs mut" style="padding:10px 0">Показаны 60 из ${list.length}, остальных найдёт поиск</div>`:''}</div>`;
 }
 function openClient(id,tab){
   const c=C(id);tab=tab||'course';const v=S.appts.filter(a=>a.cid===id).sort(byDT).reverse();const u=upc(id)[0];const paid=visits(id).reduce((s,a)=>s+a.sum,0);
-  const qa=[['phone','Позвонить','demoLink',''],['user','Ссылка входа','cLink',id],['plus','Записать','newAppt',id],['spark','Текст',!u&&c.course.done<c.course.total?'write':'demoLink',id]];
+  const qa=[['phone','Позвонить','callC',id],['user','Ссылка входа','cLink',id],['plus','Записать','newAppt',id],['msg','Написать','write',id]];
   const body=tab==='course'?`<div class="row" style="gap:16px;margin-top:4px">${ring(c,76)}<div class="grow"><div class="b">${zn(c.course.zones)}</div><div class="sm mut">${u?'Записана: '+fdw(u.date)+', '+u.time:c.course.done<c.course.total?'Следующий сеанс лучше с '+fd(dueOf(c)):'Курс пройден'}</div></div></div>
      <div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px"><div class="tile"><div class="v" style="font-size:20px">${rub(paid)}</div><div class="l">Оплачено</div></div><div class="tile"><div class="v" style="font-size:20px">${num(c.bonus)}</div><div class="l">Бонусы</div></div><div class="tile"><div class="v" style="font-size:20px">${visits(id).length}</div><div class="l">Визитов</div></div></div>
-     <div class="sm mut" style="margin-top:12px">Откуда: ${c.src}${c.refBy?' · привела '+esc(C(c.refBy).name):''} · код ${c.code}</div>`
+     ${c.src||c.code?`<div class="sm mut" style="margin-top:12px">Откуда: ${c.src}${c.refBy?' · привела '+esc(C(c.refBy).name):''}${c.code?' · код '+c.code:''}</div>`:''}`
    :tab==='visits'?v.map(a=>`<div class="li"><div class="grow"><div class="sm b">${fd(a.date)}, ${a.time} · ${zn(a.zones)}</div><div class="xs mut">${a.session?'Сеанс '+a.session+' · ':''}${rub(a.sum)}${a.bonusUsed?' · бонусами '+num(a.bonusUsed):''}</div></div>${stChip(a)}</div>`).join('')
    :`<textarea class="in" style="min-height:120px" data-note="${id}" placeholder="Что важно помнить о клиенте: как переносит процедуру, удобное время">${esc(c.note)}</textarea><div class="xs mut" style="margin-top:8px">Противопоказания и медицинские данные здесь не храним до решения с юристом.</div>`;
   modal(`<div class="row between"><div class="row"><div class="ava" style="width:54px;height:54px;font-size:19px">${ini(c.name)}</div><div><div class="h2">${esc(c.name)}</div><div class="sm mut">${c.phone}</div></div></div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
   <div class="qa">${qa.map(([i,t,act,d])=>`<button data-act="${act}" ${d?`data-id="${d}"`:''} data-k="${dd(TODAY,lastV(id)||TODAY)>=S.settings.dormant?'dormant':'due'}"><span class="ci">${ic(i,20)}</span>${t}</button>`).join('')}</div>
-  <div class="segc s3" data-i="${['course','visits','notes'].indexOf(tab)}" style="margin:6px 0 14px"><button class="${tab==='course'?'on':''}" data-act="ctab" data-id="${id}" data-v="course">Курс</button><button class="${tab==='visits'?'on':''}" data-act="ctab" data-id="${id}" data-v="visits">Визиты · ${v.length}</button><button class="${tab==='notes'?'on':''}" data-act="ctab" data-id="${id}" data-v="notes">Заметки</button></div>
+  ${chRow(c)}<div class="segc s3" data-i="${['course','visits','notes'].indexOf(tab)}" style="margin:6px 0 14px"><button class="${tab==='course'?'on':''}" data-act="ctab" data-id="${id}" data-v="course">Курс</button><button class="${tab==='visits'?'on':''}" data-act="ctab" data-id="${id}" data-v="visits">Визиты · ${v.length}</button><button class="${tab==='notes'?'on':''}" data-act="ctab" data-id="${id}" data-v="notes">Заметки</button></div>
   <div>${body}</div>`);
+}
+/* связь с клиентом (30.11): удобный способ в карточке, текст уходит туда одним касанием */
+const CH=[['tg','Telegram'],['max','MAX'],['vk','ВКонтакте'],['avito','Авито'],['sms','СМС'],['call','Звонок']];
+const chName=v=>(CH.find(x=>x[0]===v)||[])[1]||'';
+const ph11=c=>{const d=digits(c.phone||'').replace(/^[78](?=\d{10}$)/,'');return d.length===10?'+7'+d:''};
+function msgBtns(c,id,k){
+  const ch=c.channel||'',p=ph11(c);const b=[];
+  if(p&&ch==='tg')b.push(`<button class="btn dk" data-act="sendTg" data-id="${id}">${ic('msg',16)} Telegram</button>`);
+  if(['max','vk','avito'].includes(ch))b.push(`<button class="btn dk" data-act="copyFor" data-v="${ch}">${ic('copy',16)} Скопировать для ${chName(ch)}</button>`);
+  if(p)b.push(`<button class="btn ${ch==='sms'||!ch?'dk':''}" data-act="sendSms" data-id="${id}">${ic('msg',16)} СМС</button>`);
+  if(p&&ch!=='tg')b.push(`<button class="btn" data-act="sendTg" data-id="${id}">Telegram</button>`);
+  if(!['max','vk','avito'].includes(ch))b.push(`<button class="btn" data-act="copyMsg">${ic('copy',16)} Скопировать</button>`);
+  b.push(`<button class="btn" data-act="sent" data-id="${id}" data-k="${k}">${ic('check',16)} Написала</button>`);
+  return b.join('');
+}
+function chRow(c){return `<div class="row wrap" style="gap:6px;margin:2px 0 12px;align-items:center"><span class="xs mut" style="margin-right:4px">Связь</span>${CH.map(([v,t])=>`<button class="chip ${c.channel===v?'on':''}" data-act="chSet" data-id="${c.id}" data-v="${v}">${t}</button>`).join('')}</div>`}
+/* похожие карточки: один номер или одно имя */
+const nName=n=>(n||'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+function dupPairs(){
+  const out=[],seen=new Set(),by={};
+  S.clients.forEach(c=>{const p=ph11(c);if(p)(by['p'+p]=by['p'+p]||[]).push(c);const n=nName(c.name);if(n.split(' ').length>1)(by['n'+n]=by['n'+n]||[]).push(c)});
+  Object.entries(by).forEach(([k,g])=>{if(g.length<2)return;for(let i=1;i<g.length;i++){const key=[g[0].id,g[i].id].sort().join();if(seen.has(key)||(S.dupNo||[]).includes(key))continue;seen.add(key);out.push({a:g[0],b:g[i],why:k[0]==='p'?'один номер':'одно имя'})}});
+  return out;
+}
+function dupModal(){
+  const L=dupPairs();const card=c=>{const v=visits(c.id).length;return `<div class="grow" style="min-width:0"><div class="b nm3s">${esc(c.name)}</div><div class="xs mut">${ph11(c)?fmtPhone(ph11(c).slice(2)):'без телефона'} · визитов ${v} · бонусов ${num(c.bonus)}</div></div>`};
+  modal(`<div class="row between"><div class="h2">Похожие карточки</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
+  <div class="sm mut" style="margin:6px 0 14px">Если это один человек, оставьте одну карточку: визиты, бонусы и заметки перейдут в неё. Вернуть разделение нельзя</div>
+  <div class="col" style="gap:12px">${L.slice(0,30).map(x=>`<div class="vc3" style="gap:10px"><div class="xs mut">${x.why}</div>
+   <div class="row" style="gap:10px;align-items:center">${card(x.a)}<button class="btn sm" data-act="mergeKeep" data-keep="${x.a.id}" data-drop="${x.b.id}">Оставить</button></div>
+   <div class="row" style="gap:10px;align-items:center">${card(x.b)}<button class="btn sm" data-act="mergeKeep" data-keep="${x.b.id}" data-drop="${x.a.id}">Оставить</button></div>
+   <button class="link sm" style="align-self:flex-start" data-act="dupNo" data-v="${[x.a.id,x.b.id].sort().join()}">Это разные люди</button></div>`).join('')||'<div class="mut">Похожих карточек нет</div>'}</div>`)}
+async function mergeKeep(keep,drop){
+  const a=C(keep),b=C(drop);if(!confirm(`Объединить в карточку «${a.name}»? Визиты и бонусы из «${b.name}» перейдут в неё`))return;
+  if(SRV.on){try{await api('POST',`/api/admin/clients/${drop}/merge`,{into:keep});await srvLoad();toast('Объединено');dupModal()}catch(e){toast(e.message)}return}
+  S.appts.forEach(x=>{if(x.cid===drop)x.cid=keep});S.tx.forEach(x=>{if(x.cid===drop)x.cid=keep});(S.outreach||[]).forEach(x=>{if(x.cid===drop)x.cid=keep});
+  a.bonus+=b.bonus;if(!a.phone)a.phone=b.phone;if(b.note)a.note=a.note?a.note+'\n'+b.note:b.note;if(!a.channel)a.channel=b.channel||'';
+  if(b.course.total>a.course.total)a.course={...b.course};S.clients=S.clients.filter(x=>x.id!==drop);save();render();toast('Объединено');dupModal();
 }
 function writeModal(id,k,aid){
   const c=C(id);const t=fill(tplOf(k),c,aid?S.appts.find(x=>x.id===aid):null);
   modal(`<div class="row between"><div class="h2">Сообщение · ${esc(first(c.name))}</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
   <div class="sm mut" style="margin:6px 0 14px">${c.phone}</div><div class="msg" id="msgT" contenteditable="true">${esc(t)}</div>
-  <div class="xs mut" style="margin-top:8px">Текст можно поправить прямо здесь. Отправляете сами, со своего телефона.</div>
-  <div class="row wrap" style="margin-top:16px"><button class="btn dk" data-act="demoLink">${ic('msg',16)} WhatsApp</button><button class="btn" data-act="copyMsg">${ic('copy',16)} Скопировать</button><button class="btn" data-act="sent" data-id="${id}" data-k="${k}">${ic('check',16)} Написала</button></div>`);
+  <div class="xs mut" style="margin-top:8px">Текст можно поправить прямо здесь. Отправляете сами, со своего телефона</div>
+  <div class="row wrap" style="margin-top:16px;gap:8px">${msgBtns(c,id,k)}</div>${c.channel?'':`<div class="xs mut" style="margin-top:10px">Удобный способ связи можно отметить в карточке клиента</div>`}`);
 }
 function aMsg(){
   const L=lists();const tabs=[['remind','Напомнить завтра'],['due','Пора на сеанс'],['dormant','Давно не были'],['ending','Курс заканчивается'],['review','Попросить отзыв']];const k=U.mt;const arr=k==='remind'?[]:L[k];
@@ -2104,7 +2144,14 @@ const A={
   apptM:d=>apptModal(d.id),
   openC:d=>openClient(d.id),
   write:d=>writeModal(d.id,d.k,d.a),
-  instOpen:()=>instModal(),instX:()=>{try{localStorage.setItem('es_inst_x','1')}catch(e){}render();toast('Скрыла. Значок можно поставить из профиля')},
+  instOpen:()=>instModal(),
+  chSet:d=>{const c=C(d.id);c.channel=c.channel===d.v?'':d.v;save();openClient(d.id)},
+  callC:d=>{const p=ph11(C(d.id));if(!p){toast('В карточке нет телефона');return}if(!SRV.on){toast('В демо звонки не идут');return}location.href='tel:'+p},
+  sendTg:d=>{const p=ph11(C(d.id));const t=document.getElementById('msgT').innerText;if(!SRV.on){copy(t);toast('В демо Telegram не открывается, текст скопирован');return}copy(t);setTimeout(()=>window.open('https://t.me/'+p,'_blank'),300)},
+  sendSms:d=>{const p=ph11(C(d.id));const t=document.getElementById('msgT').innerText;if(!SRV.on){toast('В демо СМС не отправляются');return}location.href=`sms:${p}${isIOS?'&':'?'}body=${encodeURIComponent(t)}`},
+  copyFor:d=>{copy(document.getElementById('msgT').innerText);setTimeout(()=>toast(`Текст скопирован, вставьте его в ${chName(d.v)}`),300)},
+  dupOpen:()=>dupModal(),mergeKeep:d=>mergeKeep(d.keep,d.drop),
+  dupNo:d=>{(S.dupNo||(S.dupNo=[])).push(d.v);if(SRV.on)try{localStorage.setItem('es_dupno',JSON.stringify(S.dupNo))}catch(e){}save();dupModal();render()},instX:()=>{try{localStorage.setItem('es_inst_x','1')}catch(e){}render();toast('Скрыла. Значок можно поставить из профиля')},
   instGo:async()=>{if(!instEv)return;instEv.prompt();const r=await instEv.userChoice.catch(()=>({}));instEv=null;closeM();if(r.outcome!=='accepted')toast('Можно поставить позже из профиля');render()},
   instCopy:()=>{copy(location.origin+location.pathname)},
   pushOn:()=>pushOn(),pushOff:()=>pushOff(),promoOpen:()=>promoModal(),promoSend:()=>promoSend(),
