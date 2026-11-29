@@ -193,6 +193,7 @@ textarea.in{padding:10px 14px}
 @media (max-width:600px){.calbar{width:100%;margin-top:12px}.calbar .segc{width:100%}.calbar .btn{flex:1}}
 .bkrow{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;border-radius:18px;background:repeating-linear-gradient(135deg,#F1ECE9 0 8px,#F8F5F3 8px 16px);color:#6F6676;font-weight:600;font-size:15px}
 .bkrow .tm{font-weight:800;color:var(--ink);min-width:48px}
+input[type=checkbox]{accent-color:var(--mocha)}
 .ctf{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#8C8497;flex:1;min-width:130px}
 .ctf input,.ctf select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid var(--line);padding:0 12px;background:#fff;color:var(--ink);font-family:inherit;width:100%;box-sizing:border-box}
 .blk.new{background:#fff;border:1px dashed var(--taupe);border-left:3px solid var(--taupe)}
@@ -1087,14 +1088,14 @@ async function api(method,path,body){let r;try{r=await fetch(path,{method,header
   let d={};try{d=await r.json()}catch(e){}if(!r.ok){const x=new Error(d.error||'Сервер не ответил, попробуйте ещё раз');x.status=r.status;throw x}return d}
 const zFromSrv=z=>({id:z.id,m:z.method,g:z.gender,img:z.method==='laser'?'studio-device.jpg':'studio-wax.jpg',sh:z.short,name:z.name,price:z.price,cp:z.course,dur:z.dur,int:z.intv,desc:z.descr,cx:/,| и /.test(z.short)?1:0});
 const apFromSrv=a=>({id:a.id,cid:a.client_id,date:a.day,time:mt(a.start_min),zones:a.services,dur:a.dur,sum:a.price,status:a.status,bonusUsed:a.bonus_used,session:0});
-const SET_KEYS=['open','close','off','brk','cancelH','maxShare','friend','review','bday','dormant','phone','addr','tpl'];
+const SET_KEYS=['open','close','off','brk','cancelH','maxShare','friend','review','bday','dormant','phone','addr','tpl','prep'];
 async function srvLoad(){
   let me=null,role=null;
   try{me=await api('GET','/api/me');role='client'}catch(e){if(e.status===403)role='master';else if(e.status!==401)throw e}
   const sv=await api('GET','/api/services');
   const keep={fin:S.fin,outreach:S.outreach||[],tpl:(S.settings||{}).tpl};
   const N={zones:sv.map(zFromSrv),clients:[],appts:[],tx:[],outreach:keep.outreach,fin:keep.fin,seq:1,closed:[],settings:Object.assign({},S.settings||{})};
-  const cl=x=>({id:x.id,name:x.name,male:!!x.male,phone:x.phone||'',note:x.note||'',bonus:x.bonus||0,src:'',refBy:'',code:'',review:false,course:{zones:[],total:0,done:0,price:0}});
+  const cl=x=>({id:x.id,name:x.name,male:!!x.male,phone:x.phone||'',note:x.note||'',bonus:x.bonus||0,ads:!!(x.ads||x.ads_at),consent:!!(x.consent||x.consent_at),push:!!x.push,channel:x.channel||'',src:'',refBy:'',code:'',review:false,course:{zones:[],total:0,done:0,price:0}});
   if(role==='master'){
     const [st,cs,cls,ap]=await Promise.all([api('GET','/api/admin/settings'),api('GET','/api/admin/clients'),api('GET','/api/admin/closed'),api('GET',`/api/admin/appointments?from=${iso(add(T,-400))}&to=${iso(add(T,120))}`)]);
     Object.assign(N.settings,st);if(!st.tpl&&keep.tpl)N.settings.tpl=keep.tpl;
@@ -1152,12 +1153,55 @@ function consentModal(){modal(`<div class="h2">Согласие на обраб�
   <label class="row" style="gap:12px;min-height:44px"><input type="checkbox" id="cs1" style="width:22px;height:22px"> <span class="sm">Даю согласие на обработку персональных данных</span></label>
   <label class="row" style="gap:12px;min-height:44px"><input type="checkbox" id="cs2" style="width:22px;height:22px"> <span class="sm">Присылать акции и предложения, по желанию</span></label>
   <button class="btn dk" style="width:100%;margin-top:16px" data-act="consentOk">Продолжить</button>`)}
+/* push на телефон (29.11): в тексте push нет имён и подробностей, их видно только в приложении */
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent),isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushReady=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const pushOnNow=()=>{try{return pushReady()&&Notification.permission==='granted'&&localStorage.getItem('es_push')==='1'}catch(e){return false}};
+function pushRow(who){
+  if(!SRV.on)return'';
+  if(pushOnNow())return`<div class="row" style="gap:10px;padding:4px 0"><span class="mut">${ic('check',17,2)}</span><span class="sm mut grow">Уведомления на телефоне включены</span><button class="link sm" data-act="pushOff">Выключить</button></div>`;
+  if(isIOS&&!isApp())return`<div class="vc3 sm mut">Чтобы ${who==='master'?'заявки':'напоминания'} приходили на iPhone, добавьте приложение на экран «Домой»: кнопка «Поделиться», затем «На экран Домой». Потом откройте его оттуда и включите уведомления здесь</div>`;
+  if(!pushReady())return'';
+  return`<button class="btn dk full" data-act="pushOn">${ic('bell',17)} ${who==='master'?'Заявки на телефон':'Напоминания на телефон'}</button>`;
+}
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function pushOn(){
+  try{
+    const {key}=await api('GET','/api/push/key');if(!key){toast('Уведомления на телефон заработают после переезда на сервер студии');return}
+    const p=await Notification.requestPermission();if(p!=='granted'){toast('Уведомления запрещены в настройках телефона. Их можно разрешить там');return}
+    const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
+    await api('POST','/api/push',sub.toJSON());try{localStorage.setItem('es_push','1')}catch(e){}
+    toast('Готово, уведомления включены');render();
+  }catch(e){toast(e.message||'Не получилось включить уведомления')}
+}
+async function pushOff(){
+  try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await api('DELETE','/api/push?endpoint='+encodeURIComponent(sub.endpoint));await sub.unsubscribe()}}catch(e){}
+  try{localStorage.removeItem('es_push')}catch(e){}toast('Уведомления на телефоне выключены');render();
+}
+/* акция в приложении: только тем, кто отдельно согласился */
+const promoN=()=>S.clients.filter(c=>c.ads&&c.consent&&c.phone).length;
+const BAD_WORDS=/безболезн|гарантир|навсегда/i;
+function promoModal(){U.prOk=false;const n=promoN();modal(`<div class="row between"><div class="h2">Акция в приложении</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
+  <div class="sm mut" style="margin:6px 0 14px">Придёт в уведомления тем, кто согласился получать акции. Сейчас таких ${n}</div>
+  <label class="ctf">Заголовок<input id="prT" maxlength="60" placeholder="Например, декабрь в студии"></label>
+  <label class="ctf" style="margin-top:12px">Текст<textarea id="prB" class="in" maxlength="400" style="min-height:96px" placeholder="Что предлагаете и до какого числа"></textarea></label>
+  <div class="xs mut" style="margin-top:8px">Без слов «безболезненно», «навсегда» и обещаний результата</div>
+  <button class="btn dk" style="width:100%;margin-top:16px" id="prGo" data-act="promoSend" ${n?'':'disabled'}>${n?'Отправить':'Пока некому отправить'}</button>`)}
+async function promoSend(){
+  const t=(document.getElementById('prT').value||'').trim(),b=(document.getElementById('prB').value||'').trim();
+  if(t.length<3||b.length<3){toast('Напишите заголовок и текст');return}
+  if(BAD_WORDS.test(t+' '+b)){toast('Уберите «безболезненно», «гарантированно» и «навсегда»');return}
+  if(!SRV.on){toast('В демо акции не отправляются');return}
+  if(!U.prOk){U.prOk=true;document.getElementById('prGo').textContent=`Отправить ${promoN()} ${plural(promoN(),'клиенту','клиентам','клиентам')}? Нажмите ещё раз`;return}
+  try{const r=await api('POST','/api/admin/promo',{title:t,body:b});closeM();toast(`Отправлено: ${r.sent}`)}catch(e){toast(e.message)}
+}
 async function srvStart(){
   SRV.on=true;U.auth=null;
   const t=new URLSearchParams(location.search).get('t');
   if(t){history.replaceState(null,'',location.pathname);try{await api('POST','/api/auth/link',{token:t})}catch(e){toast(e.message)}}
   await srvLoad();
   setInterval(()=>{if(SRV.role==='master'&&!document.hidden&&!document.querySelector('.ov-m'))srvLoad().catch(()=>{})},20000);
+  document.addEventListener('visibilitychange',()=>{if(SRV.role&&!document.hidden&&!document.querySelector('.ov-m'))srvLoad().catch(()=>{})});
 }
 /* ---------- общая база (Supabase, только вымышленные данные) ---------- */
 const DB={url:'',key:'',sk:'studio-demo-2026',ok:null,stateAt:null,pending:null,busy:false};
@@ -1211,9 +1255,16 @@ function lists(){
     if(c.course.total-c.course.done===1&&!sent(c.id,'ending'))L.ending.push(c);
     if(ago<=3&&!c.review&&!sent(c.id,'review'))L.review.push(c);
   });
+  L.remind=remindList();
   return L;
 }
-const lcount=L=>L.dormant.length+L.due.length+L.ending.length+L.review.length;
+const lcount=L=>L.dormant.length+L.due.length+L.ending.length+L.review.length+(L.remind||[]).length;
+/* напомнить завтра вручную: у кого нет push на телефоне (в демо push нет ни у кого) */
+function remindList(){const t1=iso(add(T,1));return S.appts.filter(a=>a.date===t1&&a.status==='ok').sort(byDT).filter(a=>{const c=C(a.cid);return c&&!c.push&&!S.outreach.some(o=>o.cid===a.cid&&o.kind==='remind'&&o.date===TODAY)})}
+const TPL_DEF={remind:'{имя}, здравствуйте! Это Таня. Напоминаю: жду вас завтра в {время}, {визит}. Как подготовиться: {памятка}. Если планы поменялись, напишите мне'};
+const PREP_DEF={laser:'Побрейте зону за 1–2 дня до визита. В день визита не наносите на эту зону крем',wax:'Не брейте зону 2–3 недели до визита, волоскам нужна длина. В день визита не наносите на эту зону крем'};
+const prepOf=m=>((S.settings.prep||{})[m]||PREP_DEF[m]);
+const tplOf=k=>((S.settings.tpl||{})[k]||TPL_DEF[k]||'');
 /* закрытое время: перерыв каждый день, разовые часы, выходные и отпуск (29.11) */
 const offRange=date=>(S.closed||[]).find(x=>x.t1==null&&date>=x.d1&&date<=x.d2);
 const isOff=d=>(S.settings.off||[]).includes(d.getDay())||!!offRange(iso(d));
@@ -1226,7 +1277,8 @@ function slotsFor(date,dur,ignore){
     if(date===TODAY&&m<nowMin()+60)continue;if(!busy.some(([a,b])=>m<b&&m+dur>a))o.push(mt(m))}
   return o;
 }
-function fill(t,c){
+function fill(t,c,a){
+  if(a){const ms=[...new Set(a.zones.map(z=>(Z(z)||{}).m).filter(Boolean))];t=t.replace('{время}',a.time).replace('{визит}',zn(a.zones).toLowerCase()).replace('{памятка}',(x=>x.charAt(0).toLowerCase()+x.slice(1))(ms.map(m=>prepOf(m).replace(/\.$/,'')).join('. '))).replace('{адрес}',S.settings.addr||'')}
   const ses=Math.min(c.course.done+1,c.course.total);const due=dueOf(c);
   return t.replace('{имя}',first(c.name)).replace('{сеанс}',`${ses} из ${c.course.total}`).replace('{зоны}',zn(c.course.zones).toLowerCase())
    .replace('{когда}',dd(due,TODAY)<=3?'уже на этой неделе':'с '+fd(due)).replace('{дата}',fd(due)).replace('{ссылка}',S.settings.mapY);
@@ -1542,23 +1594,30 @@ function cProfile(c){
     <button class="mi3" data-act="notif"><span class="tpi t1c">${ic('bell',19)}</span><span class="grow">Уведомления</span>${n?`<span class="badge">${n}</span>`:`<span class="mut">${ic('right',16)}</span>`}</button>
     <button class="mi3" data-act="help"><span class="tpi t2c">${ic('help',19)}</span><span class="grow">Помощь и контакты</span><span class="mut">${ic('right',16)}</span></button>
   </div>
+  ${SRV.role==='client'?`<div class="vc3" style="margin-top:16px"><label class="row" style="gap:12px;min-height:44px"><input type="checkbox" data-act="adsTog" ${c.ads?'checked':''} style="width:22px;height:22px;flex:none"><span class="grow"><span class="b">Акции и предложения</span><span class="xs mut" style="display:block">Приходят в уведомления. Можно выключить в любой момент</span></span></label>${pushRow('client')}</div>`:''}
   ${U.auth&&U.auth.role==='master'?`<button class="btn dk full" style="margin-top:22px" data-act="mode" data-v="admin">${ic('swap',18)} Кабинет мастера</button>`:''}
   <button class="btn full ghost3" style="margin-top:8px" data-act="logout">Выйти</button>`;
 }
+const NI={remind:'clock',answer:'calok',promo:'gift',due:'spark'};
 function notes(c){
   const L=[];const u=upc(c.id);const due=dueOf(c);
-  u.forEach(a=>L.push({k:'a'+a.id+a.status,i:a.status==='ok'?'calok':'clock',t:a.status==='ok'?'Запись подтверждена':'Заявка у Тани',x:`${fdl(a.date)}, ${a.time} · ${zn(a.zones)}`,d:a.date,go:'visits'}));
+  if(SRV.on&&SRV.me&&SRV.me.id===c.id)(SRV.me.notes||[]).forEach(n=>L.push({k:'n'+n.id,srv:1,read:!!n.read_at,i:NI[n.kind]||'bell',t:esc(n.title),x:esc(n.body),d:String(n.created_at).slice(0,10),go:n.kind==='promo'?'services':'visits'}));
+  u.forEach(a=>L.push({k:'a'+a.id+a.status,i:a.status==='ok'?'calok':'clock',t:a.status==='ok'?(SRV.on?'Ближайший визит':'Запись подтверждена'):'Заявка у Тани',x:`${fdl(a.date)}, ${a.time} · ${zn(a.zones)}`,d:a.date,go:'visits'}));
   if(!u.length&&!c.course.total&&lastV(c.id)&&dd(due,TODAY)<=3)L.push({k:'due'+due,i:'spark',t:'Пора на следующий визит',x:`${zn(c.course.zones)}, удобно прийти ${dd(due,TODAY)<=0?'на этой неделе':'с '+fd(due)}`,d:TODAY,go:'book'});
   if(!u.length&&c.course.done<c.course.total)L.push({k:'due'+due,i:'spark',t:dd(due,TODAY)<=0?'Пора на следующий сеанс':'Скоро следующий сеанс',x:`Сеанс ${c.course.done+1} из ${c.course.total} лучше пройти ${dd(due,TODAY)<=0?'на этой неделе':'с '+fd(due)}`,d:TODAY,go:'book'});
   const lv=lastV(c.id);if(lv&&dd(TODAY,lv)<=3&&!c.review)L.push({k:'rev'+lv,i:'star',t:'Как прошёл визит?',x:`Отзыв на картах — +${S.settings.review} бонусов`,d:lv,go:'profile'});
   S.tx.filter(t=>t.cid===c.id).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3).forEach(t=>L.push({k:'tx'+t.date+t.amt+t.note,i:'gift',t:t.amt>0?`+${num(t.amt)} бонусов`:`Списано ${num(-t.amt)} бонусов`,x:`${t.note} · ${fd(t.date)}`,d:t.date,go:'bonus'}));
   return L;
 }
-const seenOf=c=>((S.seenN||(S.seenN={}))[c.id]||[]);
-function unread(c){const seen=seenOf(c);return notes(c).filter(n=>!seen.includes(n.k)).length}
+const seenOf=c=>{if(SRV.on){try{return JSON.parse(localStorage.getItem('es_seen_'+c.id)||'[]')}catch(e){return[]}}return((S.seenN||(S.seenN={}))[c.id]||[])};
+function setSeen(c,ks){if(SRV.on){try{localStorage.setItem('es_seen_'+c.id,JSON.stringify(ks))}catch(e){}return}(S.seenN||(S.seenN={}))[c.id]=ks;save()}
+const isSeen=(n,seen)=>n.srv?n.read:seen.includes(n.k);
+function unread(c){const seen=seenOf(c);return notes(c).filter(n=>!isSeen(n,seen)).length}
 function cNotif(c){
-  const seen=seenOf(c);const L=notes(c);(S.seenN||(S.seenN={}))[c.id]=L.map(n=>n.k);save();
-  return `${nb('Уведомления')}<div class="col">${L.map(n=>`<button class="nt ${seen.includes(n.k)?'':'new'}" style="text-align:left;width:100%" data-act="${n.go==='book'?'bookCourse':'tab'}" data-v="${n.go}"><div class="ci">${ic(n.i,20)}</div><div class="grow"><div class="b">${n.t}</div><div class="sm mut">${n.x}</div></div></button>`).join('')||'<div class="card mut" style="text-align:center">Пока тихо</div>'}</div>`;
+  const seen=seenOf(c);const L=notes(c);setSeen(c,L.filter(n=>!n.srv).map(n=>n.k));
+  if(SRV.role==='client'&&L.some(n=>n.srv&&!n.read))api('POST','/api/me/notes/read').then(()=>{(SRV.me.notes||[]).forEach(n=>n.read_at=n.read_at||new Date().toISOString())}).catch(()=>{});
+  const pr=SRV.role==='client'?pushRow('client'):'';
+  return `${nb('Уведомления')}${pr?`<div style="margin-bottom:14px">${pr}</div>`:''}<div class="col">${L.map(n=>`<button class="nt ${isSeen(n,seen)?'':'new'}" style="text-align:left;width:100%" data-act="${n.go==='book'?'bookCourse':'tab'}" data-v="${n.go}"><div class="ci">${ic(n.i,20)}</div><div class="grow"><div class="b">${n.t}</div><div class="sm mut">${n.x}</div></div></button>`).join('')||'<div class="card mut" style="text-align:center">Пока тихо</div>'}</div>`;
 }
 const TITLES={home:'Epil Studio',services:'Услуги',visits:'Мои записи',bonus:'Бонусы',profile:'Профиль',notif:'Уведомления',book:'Запись',confirm:'Подтверждение'};
 function renderClient(){
@@ -1658,7 +1717,7 @@ function aOverview(){
    <button data-act="av" data-v="msg"><span class="q2">${ic('msg',21)}${lcount(L)?`<i class="tbd">${lcount(L)}</i>`:''}</span>Написать</button>
    <button data-act="av" data-v="cl"><span class="q3">${ic('users',21)}</span>Клиенты</button>
   </div></div>
-<div class="ov-req">  ${req.length?`<div class="sech"><div class="h2">Заявки <span class="cntp">${req.length}</span></div></div>
+<div class="ov-req">  ${SRV.on&&!pushOnNow()&&pushRow('master')?`<div style="margin-bottom:14px">${pushRow('master')}</div>`:''}${req.length?`<div class="sech"><div class="h2">Заявки <span class="cntp">${req.length}</span></div></div>
   <div class="vc3" style="gap:0;padding:6px 16px">${req.slice(0,4).map(a=>{const c=C(a.cid);return `<div class="rq3"><div class="grow" data-act="apptM" data-id="${a.id}" style="cursor:pointer;min-width:0"><div class="b nm3s">${esc(c.name)}</div><div class="xs mut">${cap(fdw(a.date))}, ${a.time} · ${zn(a.zones)}</div></div><button class="rb3" data-act="aSt" data-id="${a.id}" data-v="cancel" aria-label="Отклонить">${ic('plus',17,2)}</button><button class="rb3 ok" data-act="aSt" data-id="${a.id}" data-v="ok" aria-label="Подтвердить">${ic('check',17,2.2)}</button></div>`}).join('')}${req.length>4?`<button class="link" style="padding:12px 0" data-act="av" data-v="sch">Ещё ${req.length-4} ${ic('right',14)}</button>`:''}</div>`:`<div class="sech"><div class="h2">Заявки</div></div><div class="vc3 mut sm">Новых заявок нет</div>`}</div>
 <div class="ov-today">  <div class="sech"><div class="h2">Сегодня</div><span class="sm mut b">${rub(tdSum)}</span></div>
   <div class="vc3" style="gap:0;padding:8px 16px">${td.map(row).join('')||'<div class="mut sm" style="padding:12px 0">Записей нет</div>'}
@@ -1761,21 +1820,25 @@ function openClient(id,tab){
   <div class="segc s3" data-i="${['course','visits','notes'].indexOf(tab)}" style="margin:6px 0 14px"><button class="${tab==='course'?'on':''}" data-act="ctab" data-id="${id}" data-v="course">Курс</button><button class="${tab==='visits'?'on':''}" data-act="ctab" data-id="${id}" data-v="visits">Визиты · ${v.length}</button><button class="${tab==='notes'?'on':''}" data-act="ctab" data-id="${id}" data-v="notes">Заметки</button></div>
   <div>${body}</div>`);
 }
-function writeModal(id,k){
-  const c=C(id);const t=fill(S.settings.tpl[k],c);
+function writeModal(id,k,aid){
+  const c=C(id);const t=fill(tplOf(k),c,aid?S.appts.find(x=>x.id===aid):null);
   modal(`<div class="row between"><div class="h2">Сообщение · ${esc(first(c.name))}</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
   <div class="sm mut" style="margin:6px 0 14px">${c.phone}</div><div class="msg" id="msgT" contenteditable="true">${esc(t)}</div>
   <div class="xs mut" style="margin-top:8px">Текст можно поправить прямо здесь. Отправляете сами, со своего телефона.</div>
   <div class="row wrap" style="margin-top:16px"><button class="btn dk" data-act="demoLink">${ic('msg',16)} WhatsApp</button><button class="btn" data-act="copyMsg">${ic('copy',16)} Скопировать</button><button class="btn" data-act="sent" data-id="${id}" data-k="${k}">${ic('check',16)} Написала</button></div>`);
 }
 function aMsg(){
-  const L=lists();const tabs=[['due','Пора на сеанс'],['dormant','Давно не были'],['ending','Курс заканчивается'],['review','Попросить отзыв']];const k=U.mt;const arr=L[k];
+  const L=lists();const tabs=[['remind','Напомнить завтра'],['due','Пора на сеанс'],['dormant','Давно не были'],['ending','Курс заканчивается'],['review','Попросить отзыв']];const k=U.mt;const arr=k==='remind'?[]:L[k];
+  const rrow=a=>{const c=C(a.cid);return `<div class="li"><button class="ava" style="width:42px;height:42px;font-size:14px" data-act="openC" data-id="${c.id}">${ini(c.name)}</button><div class="grow"><div class="b">${esc(c.name)}</div><div class="xs mut">завтра в ${a.time} · ${zn(a.zones)}</div></div><button class="btn sm dk" data-act="write" data-id="${c.id}" data-k="remind" data-a="${a.id}">${ic('msg',15)} Текст</button></div>`};
   const sent=S.outreach.filter(o=>dd(TODAY,o.date)<7).length,back=S.outreach.filter(o=>o.booked).length;
   return `<div><div class="eyebrow">Возврат клиентов</div><div class="atitle">Кому написать</div></div>
   <div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0"><div class="tile"><div class="v">${lcount(L)}</div><div class="l">Ждут сообщения</div></div><div class="tile"><div class="v">${sent}</div><div class="l">Написала за 7 дней</div></div><div class="tile"><div class="v">${back}</div><div class="l">Записались после</div></div></div>
   <div class="fchips" style="margin:0 0 14px">${tabs.map(([v,t])=>`<button class="${k===v?'on':''}" data-act="msgTab" data-v="${v}">${t} · ${L[v].length}</button>`).join('')}</div>
-  <div class="card" style="padding:4px 16px">${arr.map(c=>{const l=lastV(c.id);return `<div class="li"><button class="ava" style="width:42px;height:42px;font-size:14px" data-act="openC" data-id="${c.id}">${ini(c.name)}</button><div class="grow"><div class="b">${esc(c.name)}</div><div class="xs mut">${zn(c.course.zones)} · ${c.course.done}/${c.course.total} · визит ${fd(l)}</div></div><button class="btn sm dk" data-act="write" data-id="${c.id}" data-k="${k}">${ic('msg',15)} Текст</button></div>`}).join('')||'<div class="mut" style="padding:14px 0">Здесь пусто — всем уже написали</div>'}</div>
-  <div class="card col" style="margin-top:16px"><div class="h2">Шаблон: ${tabs.find(x=>x[0]===k)[1].toLowerCase()}</div><textarea class="in" style="min-height:90px" data-tpl="${k}">${esc(S.settings.tpl[k])}</textarea><div class="xs mut">{имя}, {сеанс}, {зоны}, {когда}, {ссылка} подставляются сами. Финальные тексты напишем голосом Тани.</div></div>`;
+  ${k==='remind'?`<div class="xs mut" style="margin:-4px 0 10px">${SRV.on?'Здесь те, у кого нет уведомлений на телефоне. Остальным приложение напомнит само после 12:00':'Приложение напоминает само тем, у кого включены уведомления. Здесь остальные'}</div>`:''}
+  <div class="card" style="padding:4px 16px">${k==='remind'?L.remind.map(rrow).join('')||'<div class="mut" style="padding:14px 0">Завтра напоминать вручную никого не нужно</div>':''}${arr.map(c=>{const l=lastV(c.id);return `<div class="li"><button class="ava" style="width:42px;height:42px;font-size:14px" data-act="openC" data-id="${c.id}">${ini(c.name)}</button><div class="grow"><div class="b">${esc(c.name)}</div><div class="xs mut">${zn(c.course.zones)} · ${c.course.done}/${c.course.total} · визит ${fd(l)}</div></div><button class="btn sm dk" data-act="write" data-id="${c.id}" data-k="${k}">${ic('msg',15)} Текст</button></div>`}).join('')||(k==='remind'?'':'<div class="mut" style="padding:14px 0">Здесь пусто — всем уже написали</div>')}</div>
+  <div class="card col" style="margin-top:16px"><div class="h2">Шаблон: ${tabs.find(x=>x[0]===k)[1].toLowerCase()}</div><textarea class="in" style="min-height:90px" data-tpl="${k}">${esc(tplOf(k))}</textarea><div class="xs mut">${k==='remind'?'{имя}, {время}, {визит}, {памятка}, {адрес}':'{имя}, {сеанс}, {зоны}, {когда}, {ссылка}'} подставляются сами. Финальные тексты напишем голосом Тани.</div></div>
+  ${k==='remind'?`<div class="card col" style="margin-top:16px"><div class="h2">Памятка перед визитом</div><div class="xs mut">Уходит в напоминании накануне. Черновик, поправьте своими словами</div><label class="ctf">Лазер<textarea class="in" style="min-height:70px" data-prep="laser">${esc(prepOf('laser'))}</textarea></label><label class="ctf">Воск и сахар<textarea class="in" style="min-height:70px" data-prep="wax">${esc(prepOf('wax'))}</textarea></label></div>`:''}
+  <div class="card row between" style="margin-top:16px;gap:12px"><div class="grow"><div class="h2">Акция в приложении</div><div class="xs mut">Получат только те, кто согласился на акции: ${promoN()} из ${S.clients.length}</div></div><button class="btn sm dk" data-act="promoOpen">Написать</button></div>`;
 }
 /* новая запись: шторка в несколько касаний */
 function naRes(){const q=U.na.q.trim().toLowerCase();const qd=digits(q).replace(/^[78](?=\d{10}$)/,'');const r=(q?S.clients.filter(c=>c.name.toLowerCase().includes(q)||(qd.length>=3&&digits(c.phone).includes(qd))):lists().due.concat(S.clients)).filter((c,i,a)=>a.indexOf(c)===i).slice(0,6);
@@ -1973,7 +2036,9 @@ const A={
   msgTab:d=>{U.mt=d.v;U.av='msg';render()},
   apptM:d=>apptModal(d.id),
   openC:d=>openClient(d.id),
-  write:d=>writeModal(d.id,d.k),
+  write:d=>writeModal(d.id,d.k,d.a),
+  pushOn:()=>pushOn(),pushOff:()=>pushOff(),promoOpen:()=>promoModal(),promoSend:()=>promoSend(),
+  adsTog:async(d,el)=>{const v=el.checked;try{await api('PATCH','/api/me',{ads:v});toast(v?'Акции будут приходить в уведомления':'Акции больше не придут');await srvLoad()}catch(e){el.checked=!v;toast(e.message)}},
   copyMsg:()=>copy(document.getElementById('msgT').innerText),
   sent:d=>{S.outreach.push({cid:d.id,kind:d.k,date:TODAY,booked:false});if(d.k==='review')C(d.id).review=true;save();closeM();render();toast('Отмечено. Клиент уйдёт из списка на неделю')},
   closeM:()=>{closeM();render()},
@@ -2018,7 +2083,8 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.inp){const k=t.dataset.inp;U[k]=t.value;const p=t.selectionStart;render();const i=document.querySelector(`[data-inp=${k}]`);if(i){i.focus();i.setSelectionRange(p,p)}}
   if(t.dataset.nq){U.na.q=t.value;const r=document.getElementById('naRes');if(r)r.innerHTML=naRes();return}
-  if(t.dataset.tpl){S.settings.tpl[t.dataset.tpl]=t.value;save()}
+  if(t.dataset.tpl){(S.settings.tpl||(S.settings.tpl={}))[t.dataset.tpl]=t.value;save()}
+  if(t.dataset.prep){S.settings.prep=Object.assign({},PREP_DEF,S.settings.prep||{},{[t.dataset.prep]:t.value});save()}
   if(t.dataset.note){C(t.dataset.note).note=t.value;save()}
   if(t.dataset.nw&&U.na&&U.na.nw){U.na.nw[t.dataset.nw]=t.value}
   if(t.dataset.ct&&U.ct){const f=t.dataset.ct;U.ct[f]=f[0]==='t'?+t.value:t.value;if(f==='d1'&&U.ct.d2<U.ct.d1)U.ct.d2=U.ct.d1;if(f!=='note')ctModal()}
