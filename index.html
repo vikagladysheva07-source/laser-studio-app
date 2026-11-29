@@ -1080,15 +1080,94 @@ const zNew=(id,male)=>ZMAP[id]?ZMAP[id][male?1:0]:id;
   });
 
 }
+
+/* ---------- свой сервер студии (29.11): включается, когда приложение открыто с сервера Тани, а не с github.io ---------- */
+const SRV={on:false,role:null,me:null,ap:{},cl:new Set(),set:'',closed:new Set(),sv:{},notes:{},slots:{},busy:0,tm:null};
+async function api(method,path,body){let r;try{r=await fetch(path,{method,headers:{'content-type':'application/json'},credentials:'same-origin',body:body?JSON.stringify(body):undefined})}catch(e){const x=new Error('Нет связи. Проверьте интернет и попробуйте ещё раз');x.status=0;throw x}
+  let d={};try{d=await r.json()}catch(e){}if(!r.ok){const x=new Error(d.error||'Сервер не ответил, попробуйте ещё раз');x.status=r.status;throw x}return d}
+const zFromSrv=z=>({id:z.id,m:z.method,g:z.gender,img:z.method==='laser'?'studio-device.jpg':'studio-wax.jpg',sh:z.short,name:z.name,price:z.price,cp:z.course,dur:z.dur,int:z.intv,desc:z.descr,cx:/,| и /.test(z.short)?1:0});
+const apFromSrv=a=>({id:a.id,cid:a.client_id,date:a.day,time:mt(a.start_min),zones:a.services,dur:a.dur,sum:a.price,status:a.status,bonusUsed:a.bonus_used,session:0});
+const SET_KEYS=['open','close','off','brk','cancelH','maxShare','friend','review','bday','dormant','phone','addr','tpl'];
+async function srvLoad(){
+  let me=null,role=null;
+  try{me=await api('GET','/api/me');role='client'}catch(e){if(e.status===403)role='master';else if(e.status!==401)throw e}
+  const sv=await api('GET','/api/services');
+  const keep={fin:S.fin,outreach:S.outreach||[],tpl:(S.settings||{}).tpl};
+  const N={zones:sv.map(zFromSrv),clients:[],appts:[],tx:[],outreach:keep.outreach,fin:keep.fin,seq:1,closed:[],settings:Object.assign({},S.settings||{})};
+  const cl=x=>({id:x.id,name:x.name,male:!!x.male,phone:x.phone||'',note:x.note||'',bonus:x.bonus||0,src:'',refBy:'',code:'',review:false,course:{zones:[],total:0,done:0,price:0}});
+  if(role==='master'){
+    const [st,cs,cls,ap]=await Promise.all([api('GET','/api/admin/settings'),api('GET','/api/admin/clients'),api('GET','/api/admin/closed'),api('GET',`/api/admin/appointments?from=${iso(add(T,-400))}&to=${iso(add(T,120))}`)]);
+    Object.assign(N.settings,st);if(!st.tpl&&keep.tpl)N.settings.tpl=keep.tpl;
+    N.clients=cs.map(cl);N.appts=ap.map(apFromSrv);N.closed=cls.map(x=>({id:x.id,d1:x.day_from,d2:x.day_to,t1:x.start_min,t2:x.end_min,note:x.note}));
+  }else{
+    Object.assign(N.settings,await api('GET','/api/studio'));
+    if(me){N.clients=[cl(me)];N.appts=me.appts.map(a=>({...apFromSrv(a),cid:me.id}));N.tx=me.tx.map(t=>({cid:me.id,date:String(t.at).slice(0,10),amt:t.amount,note:{spend:'Списано за визит',rollback:'Возврат бонусов',friend:'За друга',review:'За отзыв',bday:'В день рождения'}[t.reason]||t.reason}))}
+  }
+  N.clients.forEach(c=>{const v=N.appts.filter(a=>a.cid===c.id&&a.status!=='cancel').sort(byDT);v.forEach((a,i)=>a.session=i+1);const l=v[v.length-1];if(l)c.course.zones=[...l.zones]});
+  S=N;SRV.role=role;SRV.me=me;SRV.slots={};
+  SRV.ap=Object.fromEntries(S.appts.map(a=>[a.id,JSON.stringify({status:a.status,date:a.date,time:a.time})]));
+  SRV.cl=new Set(S.clients.map(c=>c.id));SRV.closed=new Set(S.closed.map(x=>x.id));SRV.notes=Object.fromEntries(S.clients.map(c=>[c.id,c.note]));
+  SRV.sv=Object.fromEntries(S.zones.map(z=>[z.id,[z.price,z.cp,z.dur,z.int].join()]));
+  {const cur={};SET_KEYS.forEach(k=>cur[k]=S.settings[k]);SRV.set=JSON.stringify(cur)}
+  if(role==='master'){U.auth={role:'master',cid:''};if(U.mode==='client'&&!U.cid)U.mode='admin';if(U.mode!=='client')U.mode='admin';if(!U.av)U.av='ov'}
+  else if(role==='client'){U.auth={role:'client',cid:me.id};U.cid=me.id;U.mode='client';if(['login','sms','lgName','master'].includes(U.cs)){U.cs='home';U.hist=[]}}
+  else{U.auth=null}
+  render();
+  if(role==='client'&&!me.consent_at)consentModal();
+}
+function srvFail(e){toast(e.message);srvLoad().catch(()=>{})}
+async function srvAppt(a){
+  const old=SRV.ap[a.id]?JSON.parse(SRV.ap[a.id]):null;
+  try{
+    if(SRV.role==='master'){
+      if(!old){const c=C(a.cid);const b={day:a.date,start:a.time,services:a.zones};if(SRV.cl.has(a.cid))b.clientId=a.cid;else b.client={name:c.name,phone:c.phone,male:c.male};await api('POST','/api/admin/appointments',b)}
+      else{const b={};if(old.status!==a.status)b.status=a.status;if(old.date!==a.date||old.time!==a.time){b.day=a.date;b.start=a.time}if(Object.keys(b).length)await api('PATCH','/api/admin/appointments/'+a.id,b)}
+    }else if(SRV.role==='client'){
+      if(!old)await api('POST','/api/appointments',{day:a.date,start:a.time,services:a.zones,bonus:a.bonusUsed||0});
+      else if(a.status==='cancel'&&old.status!=='cancel')await api('POST',`/api/appointments/${a.id}/cancel`);
+      else if(old.date!==a.date||old.time!==a.time)await api('POST',`/api/appointments/${a.id}/move`,{day:a.date,start:a.time});
+    }
+    await srvLoad();
+  }catch(e){srvFail(e)}
+}
+async function srvSync(){
+  if(SRV.role!=='master')return;
+  if(SRV.syncing){SRV.again=true;return}SRV.syncing=true;
+  try{
+    const cur={};SET_KEYS.forEach(k=>cur[k]=S.settings[k]);const j=JSON.stringify(cur);if(j!==SRV.set){await api('PUT','/api/admin/settings',cur);SRV.set=j}
+    const ids=new Set((S.closed||[]).map(x=>x.id));
+    for(const id of [...SRV.closed])if(!ids.has(id)){await api('DELETE','/api/admin/closed/'+id);SRV.closed.delete(id)}
+    for(const x of S.closed||[])if(!SRV.closed.has(x.id)){const r=await api('POST','/api/admin/closed',{from:x.d1,to:x.d2,start:x.t1!=null?mt(x.t1):null,end:x.t2!=null?mt(x.t2):null,note:x.note});x.id=r.id;SRV.closed.add(r.id)}
+    for(const z of S.zones){const k=[z.price,z.cp,z.dur,z.int].join();if(SRV.sv[z.id]!==undefined&&SRV.sv[z.id]!==k){await api('PUT','/api/admin/services/'+z.id,{price:z.price,course:z.cp,dur:z.dur,intv:z.int});SRV.sv[z.id]=k}}
+    for(const c of S.clients)if(SRV.notes[c.id]!==undefined&&SRV.notes[c.id]!==c.note){await api('PATCH','/api/admin/clients/'+c.id,{note:c.note});SRV.notes[c.id]=c.note}
+  }catch(e){srvFail(e)}
+  finally{SRV.syncing=false;if(SRV.again){SRV.again=false;srvSync()}}
+}
+/* клиенту свободное время даёт сервер: чужие записи на телефон клиента не приходят */
+function srvSlots(date){const z=(U.bk&&U.bk.zones||[]).join(',');if(!z)return[];const k=z;const c=SRV.slots[k];
+  if(!c){SRV.slots[k]={};api('GET',`/api/slots/range?from=${TODAY}&days=31&services=${z}`).then(d=>{SRV.slots[k]=d;render()}).catch(e=>{delete SRV.slots[k];toast(e.message)});return[]}
+  return c[date]||[]}
+function consentModal(){modal(`<div class="h2">Согласие на обработку данных</div>
+  <div class="sm mut" style="margin:10px 0 16px">Чтобы записываться онлайн, нужно согласие на обработку имени и телефона. <a class="link" href="privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></div>
+  <label class="row" style="gap:12px;min-height:44px"><input type="checkbox" id="cs1" style="width:22px;height:22px"> <span class="sm">Даю согласие на обработку персональных данных</span></label>
+  <label class="row" style="gap:12px;min-height:44px"><input type="checkbox" id="cs2" style="width:22px;height:22px"> <span class="sm">Присылать акции и предложения, по желанию</span></label>
+  <button class="btn dk" style="width:100%;margin-top:16px" data-act="consentOk">Продолжить</button>`)}
+async function srvStart(){
+  SRV.on=true;U.auth=null;
+  const t=new URLSearchParams(location.search).get('t');
+  if(t){history.replaceState(null,'',location.pathname);try{await api('POST','/api/auth/link',{token:t})}catch(e){toast(e.message)}}
+  await srvLoad();
+  setInterval(()=>{if(SRV.role==='master'&&!document.hidden&&!document.querySelector('.ov-m'))srvLoad().catch(()=>{})},20000);
+}
 /* ---------- общая база (Supabase, только вымышленные данные) ---------- */
 const DB={url:'',key:'',sk:'studio-demo-2026',ok:null,stateAt:null,pending:null,busy:false};
 async function rpc(fn,args){if(!DB.url)throw new Error('База Тани ещё не подключена');const r=await fetch(DB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:DB.key,Authorization:'Bearer '+DB.key,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({p_key:DB.sk},args||{}))});if(!r.ok)throw new Error(fn+' '+r.status+' '+(await r.text()).slice(0,120));const t=await r.text();return t?JSON.parse(t):null}
 const newId=()=>'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const stateOf=()=>{const o={...S};delete o.appts;return o};
 function dbMark(ok){if(DB.ok===ok)return;DB.ok=ok;const d=document.getElementById('dbdot');if(d){d.style.background=ok?'#3BAA72':'#C9A99B';d.title=ok?'Общая база подключена':'Нет связи с базой, работаю на этом устройстве'}if(ok===false)toast('Нет связи с общей базой, данные пока только на этом устройстве')}
-function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(!DB.url)return;clearTimeout(DB.pending);DB.pending=setTimeout(pushState,1200)}
+function save(){if(SRV.on){clearTimeout(SRV.tm);SRV.tm=setTimeout(srvSync,700);return}try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(!DB.url)return;clearTimeout(DB.pending);DB.pending=setTimeout(pushState,1200)}
 async function pushState(){DB.pending=null;try{DB.stateAt=await rpc('tanya_save_state',{p_data:stateOf()});dbMark(true)}catch(e){dbMark(false)}}
-function putAppt(a){if(!DB.url)return;rpc('tanya_put_appt',{p:a}).then(()=>dbMark(true)).catch(()=>dbMark(false))}
+function putAppt(a){if(SRV.on){srvAppt(a);return}if(!DB.url)return;rpc('tanya_put_appt',{p:a}).then(()=>dbMark(true)).catch(()=>dbMark(false))}
 function load(){try{const s=localStorage.getItem(LS);if(s){S=JSON.parse(s);return}}catch(e){}seed();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 async function boot(){
   if(!DB.url){const d=document.getElementById('dbdot');if(d)d.title='Общая база ещё не подключена: данные на этом устройстве';return}
@@ -1140,6 +1219,7 @@ const offRange=date=>(S.closed||[]).find(x=>x.t1==null&&date>=x.d1&&date<=x.d2);
 const isOff=d=>(S.settings.off||[]).includes(d.getDay())||!!offRange(iso(d));
 function blocksOn(date){const r=[];(S.settings.brk||[]).forEach(b=>r.push({f:b.f,t:b.t,n:'Перерыв'}));(S.closed||[]).forEach(x=>{if(x.t1!=null&&x.d1===date)r.push({f:x.t1,t:x.t2,n:x.note||'Время закрыто',id:x.id})});return r.sort((a,b)=>a.f-b.f)}
 function slotsFor(date,dur,ignore){
+  if(SRV.on&&SRV.role!=='master')return srvSlots(date);
   const d=pd(date);if(isOff(d)||date<TODAY)return[];
   const busy=S.appts.filter(a=>a.date===date&&a.id!==ignore&&['ok','new','done'].includes(a.status)).map(a=>[tm(a.time),tm(a.time)+a.dur]).concat(blocksOn(date).map(b=>[b.f,b.t]));
   const o=[];for(let m=S.settings.open*60;m+dur<=S.settings.close*60;m+=30){
@@ -1220,7 +1300,7 @@ function cLogin(){
    <div class="gl lg-card">
     <label class="xs mut" for="lgp">Номер телефона</label>
     <div class="phone-in"><span>+7</span><input id="lgp" inputmode="tel" autocomplete="tel-national" placeholder="900 000-00-00" data-inp="lgPhone" value="${fmtPhone(d)}"></div>
-    <button class="btn dk full" data-act="lgPhone" ${d.length===10?'':'disabled'}>Получить код</button>
+    <button class="btn dk full" data-act="lgPhone" ${d.length===10?'':'disabled'}>${SRV.on?'Продолжить':'Получить код'}</button>
    </div>
    <div class="lg-or"><span>или</span></div>
    <button class="btn full lg-alt" data-act="toMaster">${ic('spark',18)} Войти по коду доступа</button>
@@ -1249,7 +1329,9 @@ function cLgName(){
    <div class="gl lg-card">
     <label class="xs mut" for="lgn">Имя</label>
     <input id="lgn" class="in" autocomplete="given-name" placeholder="Например, Анна" data-inp="lgName" value="${esc(U.lgName)}">
-    <button class="btn dk full" data-act="lgName" ${U.lgName.trim().length>1?'':'disabled'}>Готово</button>
+    ${SRV.on?`<label class="row" style="gap:12px;min-height:44px;margin-top:6px;text-align:left"><input type="checkbox" data-act="lgCons" ${U.lgCons?'checked':''} style="width:22px;height:22px;flex:none"> <span class="sm">Даю согласие на обработку персональных данных по <a class="link" href="privacy.html" target="_blank" rel="noopener">политике</a></span></label>
+    <label class="row" style="gap:12px;min-height:44px;text-align:left"><input type="checkbox" data-act="lgAds" ${U.lgAds?'checked':''} style="width:22px;height:22px;flex:none"> <span class="sm">Присылать акции, по желанию</span></label>`:''}
+    <button class="btn dk full" data-act="lgName" ${U.lgName.trim().length>1&&(!SRV.on||U.lgCons)?'':'disabled'}>Готово</button>
    </div>
    <button class="lg-link" data-act="toLogin">Другой номер</button>
   </div>`;
@@ -1278,7 +1360,8 @@ function cWelcome(){
 }
 function cHome(c){
   const u=upc(c.id)[0];const due=dueOf(c);const left=c.course.total-c.course.done;const n=unread(c);
-  const pop=['lcx','llegs','lbik','wbik','wcx','larm'];
+  /* популярное на главной клиента — по полу клиента, из нового прайса */
+const popFor=c=>(c&&c.male?['m_lgroin','m_lback','m_larm','m_lcx','m_wgroin','m_lchest']:['f_lcx1','f_llegs','f_lbikd','f_larm','f_wcx3','f_wbikd']).filter(id=>Z(id));
   let hero;
   if(u){const z=Z(u.zones[0]);hero=`<div class="nv3 tilt">
     <div class="row between"><span class="ey3">Ближайший визит</span><span class="cdp cd2" data-at="${u.date}T${u.time}">${untilHM(u)}</span></div>
@@ -1324,7 +1407,7 @@ function cHome(c){
   <div class="sech"><div class="h2">${c.course.total?'Ваш курс сегодня':L?'Ваши визиты':'Для вас'}</div></div>
   <div class="sts3">${tiles}</div>
   <div class="sech"><div class="h2">Популярное</div><button class="link" data-act="tab" data-v="services">Все</button></div>
-  <div class="hs">${pop.map((id,i)=>{const z=Z(id);return `<div class="dc3"><button class="dcph t${i%5}" data-act="openZ" data-id="${id}"><span class="ph pi" style="${zph(z,420)}"></span></button><button class="fv3" data-act="fav" aria-label="В избранное">${ic('heart',16,2)}</button>
+  <div class="hs">${popFor(c).map((id,i)=>{const z=Z(id);return `<div class="dc3"><button class="dcph t${i%5}" data-act="openZ" data-id="${id}"><span class="ph pi" style="${zph(z,420)}"></span></button><button class="fv3" data-act="fav" aria-label="В избранное">${ic('heart',16,2)}</button>
     <button class="dct" data-act="openZ" data-id="${id}"><div class="b">${z.name}</div><div class="xs mut">${z.m==='laser'?'Лазер':'Воск и сахар'}</div><div class="row between" style="margin-top:10px"><span class="xs mut row" style="gap:4px">${ic('clock',13)} ${z.dur} мин</span><span class="pr3">${rub(z.price)}</span></div></button></div>`}).join('')}</div>
   <div class="tip3"><span class="tpi">${ic(tip[0],20)}</span><div><div class="b">${tip[1]}</div><div class="sm mut">${tip[2]}</div></div></div>
   <div class="sech"><div class="h2">Студия</div></div>
@@ -1667,7 +1750,7 @@ function aClients(){
 }
 function openClient(id,tab){
   const c=C(id);tab=tab||'course';const v=S.appts.filter(a=>a.cid===id).sort(byDT).reverse();const u=upc(id)[0];const paid=visits(id).reduce((s,a)=>s+a.sum,0);
-  const qa=[['phone','Позвонить','demoLink',''],['msg','WhatsApp','demoLink',''],['plus','Записать','newAppt',id],['spark','Текст',!u&&c.course.done<c.course.total?'write':'demoLink',id]];
+  const qa=[['phone','Позвонить','demoLink',''],['user','Ссылка входа','cLink',id],['plus','Записать','newAppt',id],['spark','Текст',!u&&c.course.done<c.course.total?'write':'demoLink',id]];
   const body=tab==='course'?`<div class="row" style="gap:16px;margin-top:4px">${ring(c,76)}<div class="grow"><div class="b">${zn(c.course.zones)}</div><div class="sm mut">${u?'Записана: '+fdw(u.date)+', '+u.time:c.course.done<c.course.total?'Следующий сеанс лучше с '+fd(dueOf(c)):'Курс пройден'}</div></div></div>
      <div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px"><div class="tile"><div class="v" style="font-size:20px">${rub(paid)}</div><div class="l">Оплачено</div></div><div class="tile"><div class="v" style="font-size:20px">${num(c.bonus)}</div><div class="l">Бонусы</div></div><div class="tile"><div class="v" style="font-size:20px">${visits(id).length}</div><div class="l">Визитов</div></div></div>
      <div class="sm mut" style="margin-top:12px">Откуда: ${c.src}${c.refBy?' · привела '+esc(C(c.refBy).name):''} · код ${c.code}</div>`
@@ -1825,14 +1908,14 @@ const A={
   mode:d=>{if(d.v==='admin'&&!(U.auth&&U.auth.role==='master'))return;U.mode=d.v;if(d.v==='client'){U.cs='home';U.hist=[]}scrollTo(0,0);render()},
   toLogin:()=>{U.cs='login';U.lgCode='';render()},
   toMaster:()=>{U.cs='master';U.lgCode='';render()},
-  lgPhone:()=>{const d=digits(U.lgPhone);if(d.length!==10)return;U.lgSms='';U.smsAt=Date.now();U.cs='sms';render()},
+  lgPhone:()=>{const d=digits(U.lgPhone);if(d.length!==10)return;if(SRV.on){U.cs='lgName';render();return}U.lgSms='';U.smsAt=Date.now();U.cs='sms';render()},
   smsAgain:()=>{U.smsAt=Date.now();U.lgSms='';render();toast('Код отправлен ещё раз')},
-  lgName:()=>{const n=U.lgName.trim();if(n.length<2)return;const d=digits(U.lgPhone);
+  lgName:async()=>{const n=U.lgName.trim();if(n.length<2)return;if(SRV.on){if(!U.lgCons){toast('Нужно согласие на обработку данных');return}try{await api('POST','/api/auth/register',{name:n,phone:U.lgPhone,consent:true,ads:!!U.lgAds});await srvLoad();toast('Добро пожаловать, '+first(n))}catch(e){if(e.status===409){const ph=(S.settings.phone||'').replace(/[^\d+]/g,'');modal(`<div class="h2">Этот номер уже есть у Тани</div><div class="mut" style="margin:10px 0 18px">Чтобы открыть вашу историю и бонусы, попросите у Тани личную ссылку для входа</div>${ph?`<a class="btn dk" style="width:100%" href="tel:${ph}">${ic('phone',18)} Позвонить Тане</a>`:''}<button class="btn ghost3" style="width:100%;margin-top:10px" data-act="closeM">Понятно</button>`)}else toast(e.message)}return}const d=digits(U.lgPhone);
     const c={id:'c'+Date.now().toString(36),name:n.replace(/\s+/g,' '),phone:'+7 '+fmtPhone(d),src:'приложение',refBy:'',note:'',bonus:0,code:'T'+(1000+Math.floor(Math.random()*8999)),review:false,course:{zones:[],total:0,done:0,price:0}};
     S.clients.push(c);save();setAuth({role:'client',cid:c.id});U.cid=c.id;U.cs='home';U.hist=[];render();toast('Добро пожаловать, '+first(c.name))},
-  lgCode:async()=>{U.lgSms='';if(U.lgCode.length!==4)return;const h=await sha('studio:'+U.lgCode);if(h!==MASTER_H){U.lgCode='';render();toast('Неверный код');return}
+  lgCode:async()=>{U.lgSms='';if(U.lgCode.length!==4)return;if(SRV.on){try{await api('POST','/api/auth/master',{pin:U.lgCode});U.mode='admin';U.av='ov';await srvLoad();toast('Добрый день, Таня')}catch(e){U.lgCode='';render();toast(e.message)}return}const h=await sha('studio:'+U.lgCode);if(h!==MASTER_H){U.lgCode='';render();toast('Неверный код');return}
     setAuth({role:'master',cid:U.cid||'c1'});U.mode='admin';U.av='ov';render();toast('Добрый день, Таня')},
-  logout:()=>{if(!confirm('Выйти из аккаунта?'))return;setAuth(null);U.mode='client';U.cs='login';U.lgPhone='';U.lgName='';U.lgCode='';closeM();scrollTo(0,0);render()},
+  logout:async()=>{if(!confirm('Выйти из аккаунта?'))return;if(SRV.on){try{await api('POST','/api/auth/logout')}catch(e){}U.cs='login';U.lgPhone='';U.lgName='';U.lgCode='';closeM();await srvLoad();return}setAuth(null);U.mode='client';U.cs='login';U.lgPhone='';U.lgName='';U.lgCode='';closeM();scrollTo(0,0);render()},
   reset:()=>{if(!confirm('Сбросить демо к началу? Сбросится и общая база для всех, кто открыл приложение.'))return;seed();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(DB.url)rpc('tanya_reset',{p_state:stateOf(),p_appts:S.appts}).then(t=>{DB.stateAt=t;dbMark(true)}).catch(()=>dbMark(false));try{localStorage.removeItem(LS+'_seen')}catch(e){}U.cs='login';U.hist=[];U.bk=null;render();toast('Демо сброшено')},
   toWelcome:()=>{U.cs='welcome';render()},
   toHome:()=>{try{localStorage.setItem(LS+'_seen','1')}catch(e){}U.cs=U.auth?'home':'login';U.hist=[];scrollTo(0,0);render()},
@@ -1847,14 +1930,20 @@ const A={
   vt:d=>{if(U.vt===d.v)return;hap();const sg=document.querySelector('.segc');if(sg)sg.dataset.i=d.v==='act'?0:1;setTimeout(()=>{U.vt=d.v;render()},200)},
   help:()=>modal(`<div class="row between"><div class="h2">Помощь и контакты</div><button class="ib" data-act="closeM">✕</button></div><div class="irow">${ic('map',18)}<span class="grow">${S.settings.city}${S.settings.addr?', '+S.settings.addr:''}</span><a class="link" href="${S.settings.mapY}" target="_blank" rel="noopener">Яндекс Карты</a><a class="link" href="${S.settings.map2}" target="_blank" rel="noopener" style="margin-left:14px">2ГИС</a></div><div class="irow">${ic('clock',18)} Каждый день, ${S.settings.open}:00–${S.settings.close}:00</div><div class="irow">${ic('phone',18)}<span class="grow">${S.settings.phone}</span><a class="link" href="tel:+79278631450">Позвонить</a></div><div class="irow">${ic('msg',18)}<span class="grow">Instagram @${S.settings.insta}</span><a class="link" href="https://instagram.com/${S.settings.insta}" target="_blank" rel="noopener">Открыть</a></div><div class="irow">${ic('msg',18)} Можно написать в Telegram, MAX, ВКонтакте или на Авито</div><div class="sm mut" style="margin-top:8px">Здесь же будет памятка «как подготовиться к сеансу», её напишет Таня.</div>`),
   cResched:d=>{const a=S.appts.find(x=>x.id===d.id);startBook(a.zones,a.id,a.bonusUsed)},
-  cCancel:d=>{const a=S.appts.find(x=>x.id===d.id);const h=S.settings.cancelH||2;if(minsTo(a)<h*60){const ph=(S.settings.phone||'').replace(/[^\d+]/g,'');modal(`<div class="h2">Отменить уже нельзя</div><div class="mut" style="margin:10px 0 18px">До визита меньше ${h} ${plural(h,'часа','часов','часов')}. Позвоните Тане, она подскажет, как быть</div>${ph?`<a class="btn dk" style="width:100%" href="tel:${ph}">${ic('phone',18)} Позвонить</a>`:''}<button class="btn ghost3" style="width:100%;margin-top:10px" data-act="closeM">Понятно</button>`);return}const un=snap(a);a.status='cancel';putAppt(a);save();render();toast('Запись отменена',un)},
+  cCancel:d=>{const a=S.appts.find(x=>x.id===d.id);const h=S.settings.cancelH||2;if(minsTo(a)<h*60){const ph=(S.settings.phone||'').replace(/[^\d+]/g,'');modal(`<div class="h2">Отменить уже нельзя</div><div class="mut" style="margin:10px 0 18px">До визита меньше ${h} ${plural(h,'часа','часов','часов')}. Позвоните Тане, она подскажет, как быть</div>${ph?`<a class="btn dk" style="width:100%" href="tel:${ph}">${ic('phone',18)} Позвонить</a>`:''}<button class="btn ghost3" style="width:100%;margin-top:10px" data-act="closeM">Понятно</button>`);return}const un=SRV.on?null:snap(a);a.status='cancel';putAppt(a);save();render();toast('Запись отменена',un)},
   cRev:()=>{const c=C(U.cid);c.review=true;c.bonus+=S.settings.review;S.tx.push({cid:c.id,date:TODAY,amt:S.settings.review,note:'За отзыв на картах'});save();setTimeout(render,300)},
   bkM:d=>{const b=U.bk;b.m+=+d.v;if(b.m<0){b.m=11;b.y--}if(b.m>11){b.m=0;b.y++}render()},
   bkDate:d=>{U.bk.date=d.v;U.bk.time=null;render()},
   bkTime:d=>{U.bk.time=d.v;render()},
   bkNext:()=>go('confirm'),
   bkBonus:()=>{U.bk.bonus=!U.bk.bonus;render()},
-  bkDone:()=>{const b=U.bk,c=C(U.cid);const price=zsum(b.zones,'price'),dur=zsum(b.zones,'dur');const max=Math.min(c.bonus,Math.floor(price*S.settings.maxShare/100));
+  bkDone:async()=>{if(SRV.on){const b=U.bk,c=C(U.cid);const price=zsum(b.zones,'price');const max=Math.min(c.bonus,Math.floor(price*S.settings.maxShare/100));
+      if(U._bkBusy)return;U._bkBusy=true;
+      try{let id;if(b.resched){await api('POST',`/api/appointments/${b.resched}/move`,{day:b.date,start:b.time});id=b.resched}
+        else id=(await api('POST','/api/appointments',{day:b.date,start:b.time,services:b.zones,bonus:b.bonus?max:0})).id;
+        await srvLoad();U.bk=b;b.done=id;U.hist=[];U.cs='done';scrollTo(0,0);render()}
+      catch(e){SRV.slots={};if(e.status===409){U.bk.time=null;U.cs='book';render()}toast(e.message)}finally{U._bkBusy=false}return}
+    const b=U.bk,c=C(U.cid);const price=zsum(b.zones,'price'),dur=zsum(b.zones,'dur');const max=Math.min(c.bonus,Math.floor(price*S.settings.maxShare/100));
     if(b.resched){const a=S.appts.find(x=>x.id===b.resched);Object.assign(a,{date:b.date,time:b.time,status:'new',zones:b.zones,dur,sum:price,bonusUsed:b.bonus?max:0});b.done=a.id;putAppt(a)}
     else{if(!c.course.zones.length)c.course={zones:[...b.zones],total:0,done:0,price:0};const a={id:newId(),cid:c.id,date:b.date,time:b.time,zones:[...b.zones],dur,sum:price,status:'new',bonusUsed:b.bonus?max:0,session:Math.min(c.course.done+1,c.course.total)};S.appts.push(a);putAppt(a);b.done=a.id;
       const o=S.outreach.filter(o=>o.cid===c.id&&!o.booked).pop();if(o)o.booked=true}
@@ -1869,6 +1958,12 @@ const A={
     save();closeM();U.ad=k.d1;render();toast(k.k==='h'?`Закрыто ${fdw(k.d1)}, ${mt(k.t1)}–${mt(k.t2)}`:(k.d1===k.d2?`${cap(fdw(k.d1))}: выходной`:`Закрыто с ${fd(k.d1)} по ${fd(k.d2)}`),()=>{S.closed=S.closed.filter(y=>y.id!==x.id)})},
   unclose:d=>{const x=(S.closed||[]).find(y=>y.id===d.id);if(!x)return;S.closed=S.closed.filter(y=>y!==x);save();render();toast('Время снова открыто',()=>{S.closed.push(x)})},
   hrsOpen:()=>hrsModal(),
+  lgCons:()=>{U.lgCons=!U.lgCons;render()},
+  lgAds:()=>{U.lgAds=!U.lgAds;render()},
+  consentOk:async()=>{if(!document.getElementById('cs1').checked){toast('Отметьте согласие, без него онлайн-запись недоступна');return}try{await api('PATCH','/api/me',{consent:true,ads:document.getElementById('cs2').checked});closeM();await srvLoad()}catch(e){toast(e.message)}},
+  cLink:async d=>{if(!SRV.on){toast('Ссылки входа работают, когда приложение стоит на сервере студии');return}if(!SRV.cl.has(d.id)){toast('Клиент ещё сохраняется, попробуйте через секунду');return}
+    try{const r=await api('POST',`/api/admin/clients/${d.id}/link`);const url=location.origin+location.pathname+'?t='+r.token;const c=C(d.id);
+      modal(`<div class="row between"><div class="h2">Ссылка для входа</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div><div class="sm mut" style="margin:10px 0 14px">Отправьте ${esc(first(c.name))} в мессенджер. Ссылка открывает личный кабинет один раз и действует 30 дней</div><div class="flat" style="word-break:break-all;font-size:14px;padding:12px">${esc(url)}</div><button class="btn dk" style="width:100%;margin-top:14px" data-act="copyTxt" data-t="${esc(url)}">${ic('copy',18)} Скопировать</button>`)}catch(e){toast(e.message)}},
   naNew:()=>{const q=U.na.q.trim();const qd=digits(q);U.na.nw={name:qd.length>=3?'':q,phone:qd.length>=3?q:'',male:false};U.na.cid='';U.na.zones=[];naRender();setTimeout(()=>document.querySelector('[data-nw=name]')?.focus(),50)},
   nwG:d=>{U.na.nw.male=d.v==='1';U.na.zones=[];naRender()},
   nwCancel:()=>{U.na.nw=null;U.na.zones=[];naRender()},
@@ -1937,7 +2032,10 @@ document.addEventListener('change',e=>{
   if(t.dataset.set){S.settings[t.dataset.set]=Math.max(0,+t.value||0);save()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
-load();if(location.hash==='#reset'){seed();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}history.replaceState(null,'',location.pathname)}render();boot();
+load();if(location.hash==='#reset'){seed();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}history.replaceState(null,'',location.pathname)}
+/* демо на github.io и с диска; на сервере студии — настоящие данные */
+if(/github\.io$/.test(location.hostname)||location.protocol==='file:'){render();boot()}
+else fetch('/api/studio',{credentials:'same-origin'}).then(r=>r.ok&&(r.headers.get('content-type')||'').includes('json')).catch(()=>false).then(on=>{if(on){document.getElementById('app').innerHTML='';srvStart().catch(e=>{toast(e.message);render()})}else{render();boot()}});
 setInterval(()=>{if(U.cs==='sms'&&!U.auth&&(U.lgSms||'').length<4){const el=document.querySelector('.rs');const left=Math.max(0,60-Math.floor((Date.now()-(U.smsAt||0))/1000));if(el&&left)el.textContent='Отправить код ещё раз через 0:'+String(left).padStart(2,'0');else if(!left&&el&&el.textContent)render()}},1000);
 setInterval(()=>document.querySelectorAll('.cd2').forEach(el=>{const[d,t]=el.dataset.at.split('T');el.textContent=untilHM({date:d,time:t})}),30000);
 setInterval(()=>document.querySelectorAll('.cd').forEach(el=>{const[d,t]=el.dataset.at.split('T');el.textContent=until({date:d,time:t})}),60000);
