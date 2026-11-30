@@ -1020,13 +1020,13 @@ const ZONES=[
  {id:'m_larm',m:'laser',g:'m',img:'studio-device.jpg',sh:'Подмышки',name:'Подмышки · лазер',price:1500,cp:8100,dur:15,int:48,desc:'Короткий сеанс. Лазер работает по волосяным луковицам, поэтому нужен курс. Обычно 6 сеансов, интервал подбирает Таня.'},
  {id:'m_llow',m:'laser',g:'m',img:'studio-device.jpg',sh:'Поясница',name:'Поясница · лазер',price:1000,cp:5400,dur:20,int:48,desc:'Лазер работает по волосяным луковицам, поэтому нужен курс. Обычно 6 сеансов, интервал подбирает Таня.'},
  {id:'m_lback',m:'laser',g:'m',img:'studio-device.jpg',sh:'Спина',name:'Спина полностью · лазер',price:2500,cp:13500,dur:40,int:48,desc:'Популярная мужская зона. Лазер работает по волосяным луковицам, поэтому нужен курс. Обычно 6 сеансов, интервал подбирает Таня.'},
- {id:'m_lgroin',m:'laser',g:'m',img:'studio-device.jpg',sh:'Глубокий пах',name:'Глубокий пах · лазер',price:3500,cp:18000,dur:40,int:48,desc:'Деликатно и анонимно. Лазер работает по волосяным луковицам, поэтому нужен курс. Обычно 6 сеансов, интервал подбирает Таня.'},
+ {id:'m_lgroin',m:'laser',g:'m',img:'studio-device.jpg',sh:'Глубокий пах',name:'Глубокий пах · лазер',price:3500,cp:18900,dur:40,int:48,desc:'Деликатно и анонимно. Лазер работает по волосяным луковицам, поэтому нужен курс. Обычно 6 сеансов, интервал подбирает Таня.'},
  {id:'m_lbutt',m:'laser',g:'m',img:'studio-device.jpg',sh:'Ягодицы',name:'Ягодицы · лазер',price:1000,cp:5400,dur:20,int:48,desc:'Лазер работает по волосяным луковицам, поэтому нужен курс. Обычно 6 сеансов, интервал подбирает Таня.'},
  {id:'m_lneck',m:'laser',g:'m',img:'studio-device.jpg',sh:'Шея',name:'Шея · лазер',price:600,cp:3240,dur:15,int:48,desc:'Аккуратная линия шеи без раздражения от бритья. Лазер работает по волосяным луковицам, поэтому нужен курс. Обычно 6 сеансов, интервал подбирает Таня.'},
  {id:'m_lface',m:'laser',g:'m',img:'studio-device.jpg',sh:'Лицо',name:'Лицо полностью · лазер',price:2000,cp:10800,dur:30,int:48,desc:'Лазер работает по волосяным луковицам, поэтому нужен курс. Обычно 6 сеансов, интервал подбирает Таня.'},
  {id:'m_lchest',m:'laser',g:'m',img:'studio-device.jpg',sh:'Грудь',name:'Грудь · лазер',price:1700,cp:9180,dur:25,int:48,desc:'Лазер работает по волосяным луковицам, поэтому нужен курс. Обычно 6 сеансов, интервал подбирает Таня.'},
  {id:'m_lbelly',m:'laser',g:'m',img:'studio-device.jpg',sh:'Живот',name:'Живот · лазер',price:1500,cp:8100,dur:20,int:48,desc:'Лазер работает по волосяным луковицам, поэтому нужен курс. Обычно 6 сеансов, интервал подбирает Таня.'},
- {id:'m_lcx',m:'laser',g:'m',img:'studio-room.jpg',sh:'Пах и подмышки',name:'Глубокий пах и подмышки · лазер',price:4500,cp:22680,dur:55,int:48,cx:1,desc:'Две зоны за один визит.'},
+ {id:'m_lcx',m:'laser',g:'m',img:'studio-room.jpg',sh:'Пах и подмышки',name:'Глубокий пах и подмышки · лазер',price:4500,cp:24300,dur:55,int:48,cx:1,desc:'Две зоны за один визит.'},
  {id:'m_warm',m:'wax',g:'m',img:'studio-wax.jpg',sh:'Подмышки',name:'Подмышки · воск или сахар',price:800,cp:0,dur:15,int:46,desc:'Удаляет волосы вместе с корнем, кожа остаётся гладкой примерно 3–4 недели.'},
  {id:'m_wlow',m:'wax',g:'m',img:'studio-wax.jpg',sh:'Поясница',name:'Поясница · воск или сахар',price:800,cp:0,dur:20,int:46,desc:'Удаляет волосы вместе с корнем, кожа остаётся гладкой примерно 3–4 недели.'},
  {id:'m_wback',m:'wax',g:'m',img:'studio-wax.jpg',sh:'Спина',name:'Спина полностью · воск или сахар',price:2000,cp:0,dur:45,int:46,desc:'Удаляет волосы вместе с корнем, кожа остаётся гладкой примерно 3–4 недели.'},
@@ -1060,7 +1060,7 @@ const ZONES=[
 ];
 function seed(){
   const r=rng(20261121); const pick=a=>a[Math.floor(r()*a.length)];
-  S={pv:2,zones:ZONES.map(z=>({...z})),
+  S={pv:3,zones:ZONES.map(z=>({...z})),
     settings:{bonusPct:0,maxShare:30,friend:500,review:300,bday:1000,cancelH:2,plan:0,open:10,close:21,off:[],dormant:60,courseDisc:0,
       mapY:'https://yandex.ru/maps/org/depilyatsiya_dlya_nego_i_dlya_neyo/235356792990',map2:'https://2gis.ru/cheboksary/geo/70000001094132476',avito:'https://www.avito.ru/cheboksary/predlozheniya_uslug/muzhskaya_epilyatsiya_delikatnaya_i_anonimno_8033957867',city:'Чебоксары',addr:'ул. Юрия Гагарина, 39, офис 3',phone:'+7 927 863-14-50',insta:'shugaring_tanya',
       tpl:{
@@ -1283,7 +1283,7 @@ function dbMark(ok){if(DB.ok===ok)return;DB.ok=ok;const d=document.getElementByI
 function save(){if(SRV.on){clearTimeout(SRV.tm);SRV.tm=setTimeout(srvSync,700);return}try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(!DB.url)return;clearTimeout(DB.pending);DB.pending=setTimeout(pushState,1200)}
 async function pushState(){DB.pending=null;try{DB.stateAt=await rpc('tanya_save_state',{p_data:stateOf()});dbMark(true)}catch(e){dbMark(false)}}
 function putAppt(a){if(SRV.on){srvAppt(a);return}if(!DB.url)return;rpc('tanya_put_appt',{p:a}).then(()=>dbMark(true)).catch(()=>dbMark(false))}
-const PV=2;
+const PV=3;
 function syncPrices(){if(S.pv===PV)return;ZONES.forEach(z=>{const x=S.zones.find(y=>y.id===z.id);if(x){x.price=z.price;x.cp=z.cp}});S.pv=PV;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function load(){try{const s=localStorage.getItem(LS);if(s){S=JSON.parse(s);syncPrices();return}}catch(e){}seed();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 async function boot(){
