@@ -1060,9 +1060,9 @@ const ZONES=[
 ];
 function seed(){
   const r=rng(20261121); const pick=a=>a[Math.floor(r()*a.length)];
-  S={pv:3,zones:ZONES.map(z=>({...z})),
+  S={pv:4,zones:ZONES.map(z=>({...z})),
     settings:{bonusPct:0,maxShare:30,friend:500,review:300,bday:1000,cancelH:2,plan:0,open:10,close:21,off:[],dormant:60,courseDisc:0,
-      mapY:'https://yandex.ru/maps/org/depilyatsiya_dlya_nego_i_dlya_neyo/235356792990',map2:'https://2gis.ru/cheboksary/geo/70000001094132476',avito:'https://www.avito.ru/cheboksary/predlozheniya_uslug/muzhskaya_epilyatsiya_delikatnaya_i_anonimno_8033957867',city:'Чебоксары',addr:'ул. Юрия Гагарина, 39, офис 3',phone:'+7 927 863-14-50',insta:'shugaring_tanya',
+      mapY:'https://yandex.ru/maps/org/depilyatsiya_dlya_nego_i_dlya_neyo/235356792990',map2:'https://2gis.ru/cheboksary/geo/70000001094132476',avito:'https://www.avito.ru/cheboksary/predlozheniya_uslug/muzhskaya_epilyatsiya_delikatnaya_i_anonimno_8033957867',city:'Чебоксары',addr:'ул. Юрия Гагарина, 39, офис 3',phone:'+7 927 863-14-50',insta:'tatiana_ermolaeva_sugaring',
       tpl:{
         dormant:'{имя}, привет! Это Таня. Давно не виделись. На этой неделе есть свободные окна, если захочется продолжить — напиши, подберу удобное время.',
         due:'{имя}, привет! Подходит время для следующего визита ({зоны}). Удобно прийти {когда}. Записаться можно в приложении или ответом на это сообщение.',
@@ -1283,8 +1283,8 @@ function dbMark(ok){if(DB.ok===ok)return;DB.ok=ok;const d=document.getElementByI
 function save(){if(SRV.on){clearTimeout(SRV.tm);SRV.tm=setTimeout(srvSync,700);return}try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(!DB.url)return;clearTimeout(DB.pending);DB.pending=setTimeout(pushState,1200)}
 async function pushState(){DB.pending=null;try{DB.stateAt=await rpc('tanya_save_state',{p_data:stateOf()});dbMark(true)}catch(e){dbMark(false)}}
 function putAppt(a){if(SRV.on){srvAppt(a);return}if(!DB.url)return;rpc('tanya_put_appt',{p:a}).then(()=>dbMark(true)).catch(()=>dbMark(false))}
-const PV=3;
-function syncPrices(){if(S.pv===PV)return;ZONES.forEach(z=>{const x=S.zones.find(y=>y.id===z.id);if(x){x.price=z.price;x.cp=z.cp}});S.pv=PV;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+const PV=4;
+function syncPrices(){if(S.pv===PV)return;if(S.settings&&S.settings.insta==='shugaring_tanya')S.settings.insta='tatiana_ermolaeva_sugaring';ZONES.forEach(z=>{const x=S.zones.find(y=>y.id===z.id);if(x){x.price=z.price;x.cp=z.cp}});S.pv=PV;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function load(){try{const s=localStorage.getItem(LS);if(s){S=JSON.parse(s);syncPrices();return}}catch(e){}seed();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 async function boot(){
   if(!DB.url){const d=document.getElementById('dbdot');if(d)d.title='Общая база ещё не подключена: данные на этом устройстве';return}
