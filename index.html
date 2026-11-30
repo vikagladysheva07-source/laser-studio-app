@@ -5,15 +5,15 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F5F2EE">
-<link rel="manifest" href="manifest.json?v=2">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="manifest" href="manifest.json?v=3">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Epil Studio">
-<title>Epil Studio — для него и для неё</title>
+<meta name="apple-mobile-web-app-title" content="Royal Skin">
+<title>Royal Skin — для него и для неё</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   /* палитра дашборда-образца (lumi airy): розовый, сирень, персик на светлом розово-сиреневом фоне */
@@ -907,6 +907,7 @@ html{background:var(--cream)!important}
 </head>
 <body>
 <div id="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><mask id="rsgap" maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="170"><rect x="-20" y="-20" width="140" height="170" fill="#fff"/><circle cx="12" cy="96" r="8" fill="#000"/></mask></defs></svg>
 <div id="app"></div>
 
 <script>
@@ -981,6 +982,8 @@ let S;
 const Z=id=>S.zones.find(z=>z.id===id);
 /* предпросмотр «Вид клиента», когда в базе ещё нет клиентов: гость, в базу не попадает */
 const GUEST={id:'_guest',name:'Гость',male:false,phone:'',src:'',refBy:'',note:'',bonus:0,code:'',review:false,course:{zones:[],total:0,done:0,price:0}};
+/* знак Royal Skin: капля с разрывом и RS (логотип 30.11) */
+const mark=(s,w=2.6)=>`<svg width="${s*0.77}" height="${s}" viewBox="0 0 100 130" overflow="visible" style="display:block"><path d="M50 2C53 32 88 54 88 90A38 38 0 0 1 12 90C12 54 47 32 50 2z" fill="none" stroke="currentColor" stroke-width="${w}" mask="url(#rsgap)"/><text x="47" y="102" text-anchor="middle" font-family="Great Vibes" font-size="44" fill="currentColor">RS</text></svg>`;
 const C=id=>S.clients.find(c=>c.id===id)||(id==='_guest'?GUEST:undefined);
 
 /* История визитов из тетради Тани (апрель–октябрь 2026): настоящие даты, услуги и суммы, имена ВЫДУМАНЫ (обезличено), телефонов нет.
@@ -1231,7 +1234,7 @@ async function pushOff(){
 /* установка на экран телефона (29.11): Android — кнопкой, iPhone — по шагам, из Telegram — сначала в браузер */
 let instEv=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(document.getElementById('app').innerHTML)render()});
-addEventListener('appinstalled',()=>{instEv=null;try{localStorage.setItem('es_inst_x','1')}catch(e){}closeM();toast('Готово, значок Epil Studio на экране');render()});
+addEventListener('appinstalled',()=>{instEv=null;try{localStorage.setItem('es_inst_x','1')}catch(e){}closeM();toast('Готово, значок Royal Skin на экране');render()});
 const UA=navigator.userAgent,isAndroid=/Android/i.test(UA),inTg=/Telegram/i.test(UA)||!!window.TelegramWebviewProxy,iosOther=isIOS&&/CriOS|FxiOS|EdgiOS|YaBrowser|GSA\//.test(UA);
 const instHidden=()=>{try{return localStorage.getItem('es_inst_x')==='1'}catch(e){return false}};
 const canInst=()=>!isApp()&&(!!instEv||isIOS||isAndroid);
@@ -1243,10 +1246,10 @@ const steps=a=>`<ol class="inst">${a.map(t=>`<li>${t}</li>`).join('')}</ol>`;
 function instModal(){
   let b;
   if(inTg)b=`<div class="sm mut" style="margin:6px 0 4px">Из Telegram поставить приложение нельзя, нужен обычный браузер</div>${steps(['Откройте меню вверху (⋯ или ⋮)',isIOS?'Выберите «Открыть в Safari»':'Выберите «Открыть в браузере»',isIOS?'В Safari нажмите «Поделиться», затем «На экран Домой»':'В Chrome откройте меню ⋮ и выберите «Установить приложение»'])}`;
-  else if(instEv)b=`<div class="sm mut" style="margin:6px 0 16px">Epil Studio появится на экране телефона рядом с другими приложениями</div><button class="btn dk" style="width:100%" data-act="instGo">${ic('phone',17)} Установить</button>`;
+  else if(instEv)b=`<div class="sm mut" style="margin:6px 0 16px">Royal Skin появится на экране телефона рядом с другими приложениями</div><button class="btn dk" style="width:100%" data-act="instGo">${ic('phone',17)} Установить</button>`;
   else if(iosOther)b=`<div class="sm mut" style="margin:6px 0 4px">На iPhone поставить приложение можно только из Safari</div>${steps(['Скопируйте ссылку кнопкой ниже','Откройте Safari и вставьте ссылку','Нажмите «Поделиться», затем «На экран Домой»'])}<button class="btn" style="width:100%;margin-top:6px" data-act="instCopy">${ic('copy',16)} Скопировать ссылку</button>`;
-  else if(isIOS)b=steps(['Нажмите «Поделиться» внизу экрана: квадрат со стрелкой вверх','Пролистайте вниз и выберите «На экран Домой»','Нажмите «Добавить». Значок Epil Studio появится на экране'])+`<div class="xs mut">Уведомления на iPhone приходят, если приложение открыто со значка, на iOS 16.4 и новее</div>`;
-  else if(isAndroid)b=steps(['Откройте меню браузера ⋮ вверху справа','Выберите «Установить приложение» или «Добавить на главный экран»','Подтвердите. Значок Epil Studio появится на экране']);
+  else if(isIOS)b=steps(['Нажмите «Поделиться» внизу экрана: квадрат со стрелкой вверх','Пролистайте вниз и выберите «На экран Домой»','Нажмите «Добавить». Значок Royal Skin появится на экране'])+`<div class="xs mut">Уведомления на iPhone приходят, если приложение открыто со значка, на iOS 16.4 и новее</div>`;
+  else if(isAndroid)b=steps(['Откройте меню браузера ⋮ вверху справа','Выберите «Установить приложение» или «Добавить на главный экран»','Подтвердите. Значок Royal Skin появится на экране']);
   else b=`<div class="sm mut" style="margin:6px 0 16px">На компьютере приложение работает прямо в браузере. Чтобы поставить его на телефон, откройте эту ссылку на телефоне</div><button class="btn" style="width:100%" data-act="instCopy">${ic('copy',16)} Скопировать ссылку</button>`;
   modal(`<div class="row between"><div class="h2">Значок на экране телефона</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>${b}`);
 }
@@ -1409,8 +1412,8 @@ function stChip(a){return a.status==='new'?'<span class="chip bl">Ждёт по�
 function cSplash(){
   return `<div class="splash plum" style="min-height:calc(100vh - 55px);border-radius:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:30px 24px 40px;text-align:center;color:#fff">
     
-    <div style="color:#9B6655">${ic('lotus',64,1.1)}</div>
-    <div class="rg" style="font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;margin-top:12px">Epil Studio</div>
+    <div style="color:#9B6655;display:flex;justify-content:center">${mark(84,2.2)}</div>
+    <div style="font-family:'Great Vibes',cursive;font-size:58px;font-weight:400;line-height:1.1;margin-top:8px;padding:0 10px">Royal Skin</div>
     <div style="font-size:15px;color:#886256;margin-top:10px">Для него и для неё</div>
     <div style="color:var(--mut);margin-top:14px;font-size:15px">Лазер и воск<br>Время для себя</div>
     <button class="btn dk full" style="margin-top:34px;max-width:340px" data-act="toWelcome">Начать ${ic('arrow',18)}</button>
@@ -1420,8 +1423,8 @@ function cSplash(){
 function cLogin(){
   const d=digits(U.lgPhone);
   return `<div class="login">
-   <div class="lg-logo">${ic('lotus',40,1.3)}</div>
-   <div class="h1" style="text-align:center">Epil Studio</div>
+   <div class="lg-logo">${mark(46,3)}</div>
+   <div style="text-align:center;font-family:'Great Vibes',cursive;font-size:44px;line-height:1.15;color:var(--ink,#2B1813)">Royal Skin</div>
    <div style="text-align:center;margin-top:4px;color:#886256;font-size:15px">Для него и для неё</div>
    <div class="mut" style="text-align:center;margin-top:10px">Вход в личный кабинет</div>
    <div class="gl lg-card">
@@ -1641,7 +1644,7 @@ function cBonus(c){
   return `<div class="h1 pt3">Бонусы</div>
   <div class="cardw"><div class="club3d tilt" data-act="flip">
    <div class="face front">
-    <div class="row between"><div class="row" style="gap:9px"><span class="cl-ic">${ic('lotus',28,1.5)}</span><div><div class="rg cl-emb" style="font-weight:800;font-size:16px;letter-spacing:.02em">Epil Studio</div><div class="cl-sub">PRIVATE CLUB</div></div></div><span class="tierb">${t.n.toUpperCase()}</span></div>
+    <div class="row between"><div class="row" style="gap:9px"><span class="cl-ic">${mark(30,3.2)}</span><div><div class="cl-emb" style="font-family:'Great Vibes',cursive;font-weight:400;font-size:24px;line-height:1.1">Royal Skin</div><div class="cl-sub">PRIVATE CLUB</div></div></div><span class="tierb">${t.n.toUpperCase()}</span></div>
     <div class="row between" style="align-items:flex-end"><div><div class="cl-lab">Бонусы на счёте</div><div class="rg cl-num"><span data-count="${c.bonus}">${num(c.bonus)}</span></div></div><div class="col" style="gap:8px;align-items:flex-end"><div class="chipc"></div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.8" stroke-linecap="round"><path d="M8.5 7.5a6 6 0 0 1 0 9M12 5a9.5 9.5 0 0 1 0 14M15.5 3a13 13 0 0 1 0 18"/></svg></div></div>
     <div class="row between"><div class="cl-emb" style="font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:700">${esc(c.name)}</div><div class="cl-emb" style="font-size:12.5px;letter-spacing:.2em;font-weight:700">${c.code}</div></div>
    </div>
@@ -1695,7 +1698,7 @@ function cNotif(c){
   const pr=SRV.role==='client'?pushRow('client'):'';
   return `${nb('Уведомления')}${pr?`<div style="margin-bottom:14px">${pr}</div>`:''}<div class="col">${L.map(n=>`<button class="nt ${isSeen(n,seen)?'':'new'}" style="text-align:left;width:100%" data-act="${n.go==='book'?'bookCourse':'tab'}" data-v="${n.go}"><div class="ci">${ic(n.i,20)}</div><div class="grow"><div class="b">${n.t}</div><div class="sm mut">${n.x}</div></div></button>`).join('')||'<div class="card mut" style="text-align:center">Пока тихо</div>'}</div>`;
 }
-const TITLES={home:'Epil Studio',services:'Услуги',visits:'Мои записи',bonus:'Бонусы',profile:'Профиль',notif:'Уведомления',book:'Запись',confirm:'Подтверждение'};
+const TITLES={home:'Royal Skin',services:'Услуги',visits:'Мои записи',bonus:'Бонусы',profile:'Профиль',notif:'Уведомления',book:'Запись',confirm:'Подтверждение'};
 function renderClient(){
   const c=C(U.cid)||S.clients[0];const s=U.cs;
   if(s==='splash')return cSplash();
@@ -1948,7 +1951,7 @@ function expDemo(w){
   const rows=w==='clients'?[['Имя','Телефон','Связь','Визитов','Последний визит','Оплачено, ₽','Бонусы','Заметка'],...S.clients.map(c=>[c.name,c.phone,chName(c.channel),visits(c.id).length,lastV(c.id)||'',visits(c.id).reduce((s,a)=>s+a.sum-(a.bonusUsed||0),0),c.bonus,c.note])]
    :[['Дата','Время','Клиент','Услуги','Сумма, ₽','Бонусами, ₽','Статус'],...S.appts.slice().sort(byDT).reverse().map(a=>[a.date,a.time,(C(a.cid)||{}).name,zn(a.zones),a.sum,a.bonusUsed||0,ST[a.status]])];
   const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
-  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=`epil-${w==='clients'?'klienty':'vizity'}-${TODAY}.csv`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Файл скачан');
+  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=`royal-skin-${w==='clients'?'klienty':'vizity'}-${TODAY}.csv`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Файл скачан');
 }
 function dupModal(){
   const L=dupPairs();const card=c=>{const v=visits(c.id).length;return `<div class="grow" style="min-width:0"><div class="b nm3s">${esc(c.name)}</div><div class="xs mut">${ph11(c)?fmtPhone(ph11(c).slice(2)):'без телефона'} · визитов ${v} · бонусов ${num(c.bonus)}</div></div>`};
@@ -2078,7 +2081,7 @@ function renderAdmin(){
   const L=lists();const req=S.appts.filter(a=>a.status==='new'&&a.date>=TODAY).length;
   const nav=[['ov','home','Обзор','Обзор'],['fin','wallet','Финансы','Финансы'],['sch','cal','Календарь','Календарь'],['cl','users','Клиенты','Клиенты'],['msg','msg','Кому написать','Написать'],['srv','lotus','Услуги','Услуги'],['bon','gift','Бонусы','Бонусы']];
   const body={fin:aFinance,sch:aCalendar,cl:aClients,msg:aMsg,srv:aServices,bon:aBonus}[U.av]||aOverview;
-  return `<div class="adm ${U.av==='ov'||!U.av||U.av==='fin'?'ovp':''}"><aside class="side"><div class="alogo">${ic('lotus',30,1.2)}<span style="display:flex;flex-direction:column;gap:2px"><b>Epil Studio</b><span class="xs mut">Для него и для неё</span></span></div>
+  return `<div class="adm ${U.av==='ov'||!U.av||U.av==='fin'?'ovp':''}"><aside class="side"><div class="alogo">${mark(32,3)}<span style="display:flex;flex-direction:column;gap:2px"><b style="font-family:'Great Vibes',cursive;font-weight:400;font-size:26px;line-height:1.1">Royal Skin</b><span class="xs mut">Для него и для неё</span></span></div>
    ${nav.map(([k,i,t,sh])=>`<button class="nav ${U.av===k?'on':''}" data-act="av" data-v="${k}">${ic(i,U.av===k?21:20,U.av===k?2:1.7)}<span class="hide-m">${t}</span><span class="show-m">${sh}</span>${k==='msg'&&lcount(L)?`<span class="cnt">${lcount(L)}</span>`:''}${k==='sch'&&req?`<span class="cnt">${req}</span>`:''}</button>`).join('')}
    <div class="side-foot"><button class="nav" data-act="mode" data-v="client">${ic('user',20)}<span>Вид клиента</span></button><button class="nav" data-act="logout">${ic('left',20)}<span>Выйти</span></button></div>
   </aside><main class="main">${body()}<button class="fab" data-act="newAppt" aria-label="Новая запись">${ic('plus',26,2)}</button></main></div>`;
@@ -2112,7 +2115,7 @@ const A={
   flip:(d,el)=>{hap();el.classList.toggle('flipped')},
   notif:()=>{hap();go('notif')},
   ics:d=>{const a=S.appts.find(x=>x.id===d.id);const b=new Blob([icsFor(a)],{type:'text/calendar'});const u=URL.createObjectURL(b);const l=document.createElement('a');l.href=u;l.download='zapis-'+a.date+'.ics';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Файл для календаря готов')},
-  share:d=>{hap();if(navigator.share){navigator.share({title:'Epil Studio',text:d.t}).catch(()=>{})}else copy(d.t)},
+  share:d=>{hap();if(navigator.share){navigator.share({title:'Royal Skin',text:d.t}).catch(()=>{})}else copy(d.t)},
   mode:d=>{if(d.v==='admin'&&!(U.auth&&U.auth.role==='master'))return;U.mode=d.v;U.mPrev=d.v==='client';if(d.v==='client'){if(!S.clients.some(c=>c.id===U.cid))U.cid=S.clients[0]?S.clients[0].id:'_guest';U.cs='home';U.hist=[]}scrollTo(0,0);render()},
   toLogin:()=>{U.cs='login';U.lgCode='';render()},
   toMaster:()=>{U.cs='master';U.lgCode='';render()},
