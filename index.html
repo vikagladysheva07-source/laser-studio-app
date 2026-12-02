@@ -1123,7 +1123,7 @@ async function srvLoad(){
   }
   N.clients.forEach(c=>{const v=N.appts.filter(a=>a.cid===c.id&&a.status!=='cancel').sort(byDT);v.forEach((a,i)=>a.session=i+1);const l=v[v.length-1];if(l)c.course.zones=[...l.zones]});
   S=N;SRV.role=role;SRV.me=me;SRV.slots={};
-  SRV.ap=Object.fromEntries(S.appts.map(a=>[a.id,JSON.stringify({status:a.status,date:a.date,time:a.time})]));
+  SRV.ap=Object.fromEntries(S.appts.map(a=>[a.id,JSON.stringify({status:a.status,date:a.date,time:a.time,zones:a.zones,sum:a.sum})]));
   SRV.cl=new Set(S.clients.map(c=>c.id));SRV.closed=new Set(S.closed.map(x=>x.id));SRV.notes=Object.fromEntries(S.clients.map(c=>[c.id,c.note]));SRV.chs=Object.fromEntries(S.clients.map(c=>[c.id,c.channel||'']));try{S.dupNo=JSON.parse(localStorage.getItem('es_dupno')||'[]')}catch(e){}
   SRV.sv=Object.fromEntries(S.zones.map(z=>[z.id,[z.price,z.cp,z.dur,z.int].join()]));
   {const cur={};SET_KEYS.forEach(k=>cur[k]=S.settings[k]);SRV.set=JSON.stringify(cur)}
@@ -1148,7 +1148,7 @@ function snapSave(){
 }
 function snapUse(){const x=lsGet(SNAP);if(!x)return false;S=x.S;SRV.role=x.role;SRV.me=x.me;SRV.snapAt=x.at;
   if(x.role==='master'){U.auth={role:'master',cid:''};U.mode='admin';if(!U.av)U.av='ov'}else{U.auth={role:'client',cid:x.me.id};U.cid=x.me.id;U.mode='client';U.cs='home'}
-  SRV.ap=Object.fromEntries(S.appts.map(a=>[a.id,JSON.stringify({status:a.status,date:a.date,time:a.time})]));return true}
+  SRV.ap=Object.fromEntries(S.appts.map(a=>[a.id,JSON.stringify({status:a.status,date:a.date,time:a.time,zones:a.zones,sum:a.sum})]));return true}
 function goOff(){if(SRV.off)return;SRV.off=true;const x=lsGet(SNAP);if(x)SRV.snapAt=x.at;netMark();render()}
 function netMark(){
   let b=document.getElementById('netbar');
@@ -1171,8 +1171,9 @@ async function srvAppt(a){
   const old=SRV.ap[a.id]?JSON.parse(SRV.ap[a.id]):null;
   try{
     if(SRV.role==='master'){
-      if(!old){const c=C(a.cid);const b={day:a.date,start:a.time,services:a.zones};if(SRV.cl.has(a.cid))b.clientId=a.cid;else b.client={name:c.name,phone:c.phone,male:c.male};await api('POST','/api/admin/appointments',b)}
+      if(!old){const c=C(a.cid);const b={day:a.date,start:a.time,services:a.zones,price:a.sum,status:a.status};if(SRV.cl.has(a.cid))b.clientId=a.cid;else b.client={name:c.name,phone:c.phone,male:c.male};await api('POST','/api/admin/appointments',b)}
       else{const b={};if(old.status!==a.status)b.status=a.status;if(old.date!==a.date||old.time!==a.time){b.day=a.date;b.start=a.time}
+        if(old.zones&&JSON.stringify(old.zones)!==JSON.stringify(a.zones))b.services=a.zones;if(old.sum!=null&&old.sum!==a.sum)b.price=a.sum;
         if(Object.keys(b).length){
           if(SRV.off&&!b.day){qPush(a.id,b);SRV.ap[a.id]=JSON.stringify({status:a.status,date:a.date,time:a.time});snapSave();toast('Нет сети: отметка сохранена на телефоне и уйдёт, когда связь вернётся');return}
           try{await api('PATCH','/api/admin/appointments/'+a.id,b)}catch(e){if(e.status===0&&!b.day){goOff();qPush(a.id,b);SRV.ap[a.id]=JSON.stringify({status:a.status,date:a.date,time:a.time});snapSave();toast('Нет сети: отметка сохранена на телефоне и уйдёт, когда связь вернётся');return}throw e}}}
@@ -1890,7 +1891,8 @@ function apptModal(id){
   <div class="irow">${ic('lotus',18)} ${zn(a.zones)}</div>
   <div class="irow">${ic('gift',18)} ${rub(a.sum)}${a.bonusUsed?' · бонусами '+num(a.bonusUsed)+', к оплате '+rub(a.sum-a.bonusUsed):''}</div>
   <div style="margin:8px 0 14px">${stChip(a)}</div>
-  <div class="row wrap">${apBtns(a)}<button class="btn" data-act="openC" data-id="${c.id}">Карточка клиента</button></div>`);
+  <div class="row wrap">${apBtns(a)}<button class="btn" data-act="openC" data-id="${c.id}">Карточка клиента</button></div>
+  <div class="row wrap" style="margin-top:10px"><button class="btn" data-act="naEdit" data-id="${a.id}">${ic('sliders',15)} Изменить</button><button class="btn" style="color:var(--mocha)" data-act="aDel" data-id="${a.id}">Удалить</button></div>`);
 }
 function aClients(){
   const q=U.aq.trim().toLowerCase();const f=U.cf||'all';
@@ -2012,22 +2014,28 @@ function aMsg(){
 function naRes(){const q=U.na.q.trim().toLowerCase();const qd=digits(q).replace(/^[78](?=\d{10}$)/,'');const r=(q?S.clients.filter(c=>c.name.toLowerCase().includes(q)||(qd.length>=3&&digits(c.phone).includes(qd))):lists().due.concat(S.clients)).filter((c,i,a)=>a.indexOf(c)===i).slice(0,6);
   const nb=`<button class="pickc" data-act="naNew"><span class="ava" style="width:34px;height:34px;font-size:18px">+</span><span class="grow" style="text-align:left"><b class="sm">Новый клиент${q&&!qd.length?': '+esc(U.na.q.trim()):''}</b><span class="xs mut" style="display:block">Имя и телефон, остальное потом</span></span></button>`;
   return r.map(c=>`<button class="pickc" data-act="naPick" data-id="${c.id}"><span class="ava" style="width:34px;height:34px;font-size:13px">${ini(c.name)}</span><span class="grow" style="text-align:left"><b class="sm">${esc(c.name)}</b><span class="xs mut" style="display:block">${c.phone?fmtPhone(digits(c.phone).slice(-10))+' · ':''}${zn(c.course.zones)||'новый'}</span></span></button>`).join('')+nb}
+/* прошедший визит: любое время рабочего дня, без проверки окон (03.12) */
+function pastTimes(){const o=[];for(let m=Math.min(8,S.settings.open)*60;m<=Math.max(21,S.settings.close)*60;m+=30)o.push(mt(m));return o}
 function naRender(){
-  const n=U.na;const c=n.cid?C(n.cid):null;const dur=zsum(n.zones,'dur'),price=zsum(n.zones,'price');
-  const strip=[...Array(21)].map((_,i)=>iso(add(T,i)));const sl=n.zones.length?slotsFor(n.date,dur):[];
+  const n=U.na;const c=n.cid?C(n.cid):null;const dur=zsum(n.zones,'dur'),price=zsum(n.zones,'price');const sum=n.sum!=null?n.sum:price;
+  const strip=[...Array(52)].map((_,i)=>iso(add(T,i-30)));const past=n.date<TODAY;
+  let sl=!n.zones.length?[]:past?pastTimes():slotsFor(n.date,dur,n.edit);
+  if(n.edit&&n.time&&n.date===n.origDate&&!sl.includes(n.time))sl=[...sl,n.time].sort();
   if(n.time&&!sl.includes(n.time))n.time='';
   const w=n.nw;
-  const h=`<div class="row between"><div class="h2">Новая запись</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
+  const h=`<div class="row between"><div class="h2">${n.edit?'Изменить запись':'Новая запись'}</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
   <div class="xs mut" style="margin:14px 0 6px">Клиент</div>
   ${w?`<div class="col" style="gap:10px"><label class="ctf">Имя<input data-nw="name" value="${esc(w.name)}" placeholder="Как зовут" autocomplete="off"></label><label class="ctf">Телефон<input data-nw="phone" type="tel" inputmode="tel" value="${esc(w.phone)}" placeholder="+7 900 000-00-00"></label>
    <div class="segc" data-i="${w.male?1:0}"><button class="${w.male?'':'on'}" data-act="nwG" data-v="0">Она</button><button class="${w.male?'on':''}" data-act="nwG" data-v="1">Он</button></div>
    <button class="link" style="align-self:flex-start" data-act="nwCancel">Выбрать из списка</button></div>`
-  :c?`<div class="flat row"><span class="ava" style="width:40px;height:40px;font-size:14px">${ini(c.name)}</span><div class="grow"><div class="b">${esc(c.name)}</div><div class="xs mut">курс ${c.course.done}/${c.course.total}</div></div><button class="btn sm" data-act="naPick" data-id="">Сменить</button></div>`
+  :c?`<div class="flat row"><span class="ava" style="width:40px;height:40px;font-size:14px">${ini(c.name)}</span><div class="grow"><div class="b">${esc(c.name)}</div><div class="xs mut">курс ${c.course.done}/${c.course.total}</div></div>${n.edit?'':`<button class="btn sm" data-act="naPick" data-id="">Сменить</button>`}</div>`
    :`<label class="search">${ic('search',18)}<input placeholder="Начните вводить имя" data-nq="1" value="${esc(n.q)}"></label><div id="naRes" class="col" style="gap:6px;margin-top:8px">${naRes()}</div>`}
   ${(c||w)?`<div class="xs mut" style="margin:16px 0 6px">Зоны</div><div class="row wrap" style="gap:6px">${[['laser','Лазер'],['wax','Воск и сахар']].map(([m,t])=>`<div class="xs mut" style="width:100%;margin-top:4px">${t}</div>`+S.zones.filter(z=>!z.hide&&z.m===m&&(z.g==='a'||z.g===((c?c.male:w.male)?'m':'f'))).map(z=>`<button class="chip ${n.zones.includes(z.id)?'on':''}" data-act="naZone" data-id="${z.id}">${z.sh||z.name}</button>`).join('')).join('')}</div>
-  <div class="xs mut" style="margin:16px 0 6px">День</div><div class="dstrip">${strip.map(s=>{const x=pd(s);const k=n.zones.length?slotsFor(s,dur).length:0;return `<button class="db ${s===n.date?'on':''} ${k?'':'off'}" data-act="naDate" data-v="${s}"><span>${WD[x.getDay()]}</span><b>${x.getDate()}</b><i>${isOff(x)?'вых':k?k+' окон':'нет'}</i></button>`}).join('')}</div>
+  <div class="xs mut" style="margin:16px 0 6px">День</div><div class="dstrip">${strip.map(s=>{const x=pd(s);const ps=s<TODAY;const k=ps?1:n.zones.length?slotsFor(s,dur,n.edit).length:0;return `<button class="db ${s===n.date?'on':''} ${k?'':'off'}" data-act="naDate" data-v="${s}"><span>${WD[x.getDay()]}</span><b>${x.getDate()}</b><i>${ps?'было':isOff(x)?'вых':k?k+' окон':'нет'}</i></button>`}).join('')}</div>
+  ${past?`<div class="sm" style="margin:12px 0 0;color:var(--mocha)">Прошедший день: запись сохранится как «Визит был»</div>`:''}
   <div class="xs mut" style="margin:16px 0 6px">Время</div>${sl.length?`<div class="slots">${sl.map(t=>`<button class="slot ${n.time===t?'on':''}" data-act="naTime" data-v="${t}">${t}</button>`).join('')}</div>`:'<div class="sm mut">В этот день окон нет</div>'}
-  <div class="row between" style="margin-top:18px"><div><div class="xs mut">${n.time?fdw(n.date)+', '+n.time+' · '+dur+' мин':'Выберите время'}</div><div class="h2">${rub(price)}</div></div><button class="btn dk" data-act="naSave" ${n.time&&n.zones.length?'':'disabled'}>Записать</button></div>`:''}`;
+  <label class="ctf" style="margin-top:16px">Сумма, ₽<input data-nsum="1" type="number" inputmode="numeric" min="0" value="${sum}"></label>${n.sum!=null&&n.sum!==price?`<div class="xs mut" style="margin-top:4px">По прайсу ${rub(price)} · <button class="link" data-act="naSumReset">вернуть</button></div>`:''}
+  <div class="row between" style="margin-top:14px"><div><div class="xs mut">${n.time?fdw(n.date)+', '+n.time+' · '+dur+' мин':'Выберите время'}</div><div class="h2" id="naSum">${rub(sum)}</div></div><button class="btn dk" data-act="naSave" ${n.time&&n.zones.length?'':'disabled'}>${n.edit?'Сохранить':'Записать'}</button></div>`:''}`;
   const m=document.querySelector('.ov-m .modal');if(m){const st=m.scrollTop;m.innerHTML=h;m.scrollTop=st}else modal(h);
   centerStrip();
 }
@@ -2230,7 +2238,14 @@ const A={
   aSt:d=>{const a=S.appts.find(x=>x.id===d.id);const un=snap(a);a.status=d.v;if(d.v==='done')earn(a);putAppt(a);save();closeM();render();toast({ok:'Запись подтверждена, клиент получит уведомление',done:'Визит отмечен, бонусы начислены',noshow:'Отмечено: не пришли',cancel:'Заявка отклонена'}[d.v],un)},
   newAppt:d=>newAppt(d.id||'',d.date,d.time),
   naPick:d=>{const n=U.na;n.nw=null;n.cid=d.id;n.zones=d.id?[...C(d.id).course.zones]:[];n.q='';naRender()},
-  naZone:d=>{const z=U.na.zones;const i=z.indexOf(d.id);i<0?z.push(d.id):z.splice(i,1);naRender()},
+  naZone:d=>{const z=U.na.zones;const i=z.indexOf(d.id);i<0?z.push(d.id):z.splice(i,1);U.na.sum=null;naRender()},
+  naSumReset:()=>{U.na.sum=null;naRender()},
+  naEdit:d=>{const a=S.appts.find(x=>x.id===d.id);if(!a)return;closeM();U.na={edit:a.id,origDate:a.date,cid:a.cid,zones:[...a.zones],date:a.date,time:a.time,q:'',sum:a.sum!==zsum(a.zones,'price')?a.sum:null};naRender()},
+  aDel:d=>{const a=S.appts.find(x=>x.id===d.id);if(!a)return;const c=C(a.cid);
+    if(!confirm(`Удалить запись: ${c?c.name+', ':''}${fdw(a.date)} ${a.time}? Это нельзя отменить`))return;
+    if(a.status==='done'&&a.bonusUsed&&c){c.bonus+=a.bonusUsed;S.tx.push({cid:c.id,date:TODAY,amt:a.bonusUsed,note:'Возврат: запись удалена'})}
+    S.appts=S.appts.filter(x=>x.id!==a.id);if(SRV.on)api('DELETE','/api/admin/appointments/'+a.id).then(()=>srvLoad()).then(render).catch(srvFail);
+    save();closeM();render();toast('Запись удалена')},
   naDate:d=>{U.na.date=d.v;U.na.time='';naRender()},
   naTime:d=>{U.na.time=d.v;naRender()},
   naSave:()=>{const n=U.na;let c=C(n.cid);
@@ -2240,8 +2255,12 @@ const A={
       const dup=ph&&S.clients.find(x=>digits(x.phone).endsWith(ph));if(dup){n.nw=null;n.cid=dup.id;naRender();toast('Этот номер уже есть: '+dup.name);return}
       if(!n.time||!n.zones.length){toast('Выберите зоны и время');return}
       c={id:'c'+Date.now().toString(36),name:nm,male:!!n.nw.male,phone:ph?'+7'+ph:'',src:'',refBy:'',note:'',bonus:0,code:'T'+(1000+S.clients.length*37),review:false,course:{zones:[...n.zones],total:0,done:0,price:0}};S.clients.push(c);n.cid=c.id}
-    if(!c||!n.time||!n.zones.length){toast('Выберите клиента, зоны и время');return}n.done=true;
-    S.appts.push({id:newId(),cid:c.id,date:n.date,time:n.time,zones:[...n.zones],dur:zsum(n.zones,'dur'),sum:zsum(n.zones,'price'),status:'ok',bonusUsed:0,session:Math.min(c.course.done+1,c.course.total)});putAppt(S.appts[S.appts.length-1]);
+    if(!c||!n.time||!n.zones.length){toast('Выберите клиента, зоны и время');return}
+    const sum=n.sum!=null?Math.max(0,Math.round(n.sum)):zsum(n.zones,'price');
+    if(n.edit){const a=S.appts.find(x=>x.id===n.edit);if(!a){closeM();return}const un=snap(a);n.done=true;
+      Object.assign(a,{zones:[...n.zones],date:n.date,time:n.time,dur:zsum(n.zones,'dur'),sum});putAppt(a);save();closeM();render();toast('Запись изменена: '+fdw(a.date)+' '+a.time+', '+rub(sum),un);return}
+    n.done=true;const past=n.date<TODAY;
+    S.appts.push({id:newId(),cid:c.id,date:n.date,time:n.time,zones:[...n.zones],dur:zsum(n.zones,'dur'),sum,status:past?'done':'ok',bonusUsed:0,session:Math.min(c.course.done+1,c.course.total)});const na=S.appts[S.appts.length-1];if(past)earn(na);putAppt(na);
     const o=S.outreach.filter(o=>o.cid===c.id&&!o.booked).pop();if(o)o.booked=true;
     save();closeM();U.av='sch';U.cv='day';U.ad=n.date;scrollTo(0,0);render();toast('Записано: '+first(c.name)+', '+fdw(n.date)+' '+n.time)},
   cv:d=>{if(U.cv===d.v)return;const sg=document.querySelector('.segc');if(sg)sg.dataset.i=d.v==='day'?0:1;setTimeout(()=>{U.cv=d.v;render()},180)},
@@ -2264,6 +2283,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.prep){S.settings.prep=Object.assign({},PREP_DEF,S.settings.prep||{},{[t.dataset.prep]:t.value});save()}
   if(t.dataset.note){C(t.dataset.note).note=t.value;save()}
   if(t.dataset.nw&&U.na&&U.na.nw){U.na.nw[t.dataset.nw]=t.value}
+  if(t.dataset.nsum&&U.na){U.na.sum=t.value===''?null:Math.max(0,+t.value||0);const el=document.getElementById('naSum');if(el)el.textContent=rub(U.na.sum!=null?U.na.sum:zsum(U.na.zones,'price'))}
   if(t.dataset.ct&&U.ct){const f=t.dataset.ct;U.ct[f]=f[0]==='t'?+t.value:t.value;if(f==='d1'&&U.ct.d2<U.ct.d1)U.ct.d2=U.ct.d1;if(f!=='note')ctModal()}
   if(t.dataset.hrs){S.settings[t.dataset.hrs]=+t.value;if(S.settings.close<=S.settings.open)S.settings.close=S.settings.open+1;save();hrsModal();render()}
   if(t.dataset.brk){const b=S.settings.brk[0];b[t.dataset.brk]=+t.value;if(b.t<=b.f)b.t=b.f+30;save();hrsModal();render()}
