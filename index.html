@@ -1044,7 +1044,7 @@ const ZONES=[
  {id:'m_whands',m:'wax',g:'m',img:'studio-wax.jpg',sh:'Руки',name:'Руки полностью · воск или сахар',price:1600,cp:0,dur:40,int:46,desc:'Удаляет волосы вместе с корнем, кожа остаётся гладкой примерно 3–4 недели.'},
  {id:'m_wnose',m:'wax',g:'m',img:'studio-wax.jpg',sh:'Нос, уши, усы',name:'Нос, уши или усы · воск',price:350,cp:0,dur:10,int:46,desc:'Пара минут.'},
  {id:'m_wcx',m:'wax',g:'m',img:'studio-room.jpg',sh:'Пах и подмышки',name:'Глубокий пах и подмышки · воск или сахар',price:3000,cp:0,dur:70,int:46,cx:1,desc:'Две зоны за один визит, дешевле, чем по отдельности.'},
- {id:'m_cut',m:'wax',g:'m',img:'studio-wax.jpg',sh:'Стрижка',name:'Мужская стрижка',price:1500,cp:0,dur:40,int:46,desc:'Аккуратная стрижка интимной зоны.'},
+ {id:'m_cut',m:'wax',g:'m',img:'studio-wax.jpg',sh:'Интимная стрижка',name:'Интимная мужская стрижка',price:1500,cp:0,dur:40,int:46,desc:'Аккуратная стрижка интимной зоны.'},
  {id:'anest',m:'wax',g:'a',img:'studio-wax.jpg',sh:'Обезболивание',name:'Обезболивание',price:300,cp:0,dur:0,int:46,desc:'Добавляется к депиляции воском или сахаром, если кожа чувствительная.'},
  {hide:1,old:1,id:'llegs',m:'laser',img:'1700760933574-9f0f4ea9aa3b',sh:'Ноги',name:'Ноги полностью · лазер',price:4000,dur:60,int:48,desc:'Бёдра, колени и голени за один визит. Обычно это курс, интервал между сеансами подбирает Таня.'},
  {hide:1,old:1,id:'lshin',m:'laser',img:'1661308675370-31455561e15e',sh:'Голени',name:'Голени · лазер',price:0,dur:40,int:48,desc:'Если нужно только от колена вниз.'},
@@ -1066,7 +1066,7 @@ const ZONES=[
 ];
 function seed(){
   const r=rng(20261121); const pick=a=>a[Math.floor(r()*a.length)];
-  S={pv:5,zones:ZONES.map(z=>({...z})),
+  S={pv:6,zones:ZONES.map(z=>({...z})),
     settings:{bonusPct:0,maxShare:30,friend:500,review:300,bday:1000,cancelH:2,plan:0,open:10,close:21,off:[],dormant:60,courseDisc:0,
       mapY:'https://yandex.ru/maps/org/depilyatsiya_dlya_nego_i_dlya_neyo/235356792990',map2:'https://2gis.ru/cheboksary/geo/70000001094132476',avito:'https://www.avito.ru/cheboksary/predlozheniya_uslug/muzhskaya_epilyatsiya_delikatnaya_i_anonimno_8033957867',city:'Чебоксары',addr:'ул. Юрия Гагарина, 39, офис 3',phone:'+7 927 863-14-50',insta:'tatiana_ermolaeva_sugaring',
       tpl:{
@@ -1289,8 +1289,8 @@ function dbMark(ok){if(DB.ok===ok)return;DB.ok=ok;const d=document.getElementByI
 function save(){if(SRV.on){clearTimeout(SRV.tm);SRV.tm=setTimeout(srvSync,700);return}try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(!DB.url)return;clearTimeout(DB.pending);DB.pending=setTimeout(pushState,1200)}
 async function pushState(){DB.pending=null;try{DB.stateAt=await rpc('tanya_save_state',{p_data:stateOf()});dbMark(true)}catch(e){dbMark(false)}}
 function putAppt(a){if(SRV.on){srvAppt(a);return}if(!DB.url)return;rpc('tanya_put_appt',{p:a}).then(()=>dbMark(true)).catch(()=>dbMark(false))}
-const PV=5;
-function syncPrices(){if(S.pv===PV)return;if(S.settings&&S.settings.insta==='shugaring_tanya')S.settings.insta='tatiana_ermolaeva_sugaring';ZONES.forEach(z=>{const x=S.zones.find(y=>y.id===z.id);if(x){x.price=z.price;x.cp=z.cp}else S.zones.push({...z})});S.pv=PV;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+const PV=6;
+function syncPrices(){if(S.pv===PV)return;if(S.settings&&S.settings.insta==='shugaring_tanya')S.settings.insta='tatiana_ermolaeva_sugaring';ZONES.forEach(z=>{const x=S.zones.find(y=>y.id===z.id);if(x){x.price=z.price;x.cp=z.cp;x.name=z.name;x.sh=z.sh;x.desc=z.desc}else S.zones.push({...z})});S.pv=PV;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function load(){try{const s=localStorage.getItem(LS);if(s){S=JSON.parse(s);syncPrices();return}}catch(e){}seed();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 async function boot(){
   if(!DB.url){const d=document.getElementById('dbdot');if(d)d.title='Общая база ещё не подключена: данные на этом устройстве';return}
