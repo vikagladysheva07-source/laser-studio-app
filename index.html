@@ -1066,7 +1066,7 @@ const ZONES=[
 ];
 function seed(){
   const r=rng(20261121); const pick=a=>a[Math.floor(r()*a.length)];
-  S={pv:6,zones:ZONES.map(z=>({...z})),
+  S={pv:7,zones:ZONES.map(z=>({...z})),
     settings:{bonusPct:0,maxShare:30,friend:500,review:300,bday:1000,cancelH:2,plan:0,open:10,close:21,off:[],dormant:60,courseDisc:0,
       mapY:'https://yandex.ru/maps/org/depilyatsiya_dlya_nego_i_dlya_neyo/235356792990',map2:'https://2gis.ru/cheboksary/geo/70000001094132476',avito:'https://www.avito.ru/cheboksary/predlozheniya_uslug/muzhskaya_epilyatsiya_delikatnaya_i_anonimno_8033957867',city:'Чебоксары',addr:'ул. Юрия Гагарина, 39, офис 3',phone:'+7 927 863-14-50',insta:'tatiana_ermolaeva_sugaring',
       tpl:{
@@ -1110,7 +1110,7 @@ async function srvLoad(){
   let me=null,role=null;
   try{me=await api('GET','/api/me');role='client'}catch(e){if(e.status===403)role='master';else if(e.status!==401)throw e}
   const sv=await api('GET','/api/services');
-  const keep={fin:S.fin,outreach:S.outreach||[],tpl:(S.settings||{}).tpl};
+  const keep={fin:lsGet('es_fin')||S.fin,outreach:S.outreach||[],tpl:(S.settings||{}).tpl};
   const N={zones:sv.map(zFromSrv),clients:[],appts:[],tx:[],outreach:keep.outreach,fin:keep.fin,seq:1,closed:[],settings:Object.assign({},S.settings||{})};
   const cl=x=>({id:x.id,name:x.name,male:!!x.male,phone:x.phone||'',note:x.note||'',bonus:x.bonus||0,ads:!!(x.ads||x.ads_at),consent:!!(x.consent||x.consent_at),push:!!x.push,channel:x.channel||'',src:'',refBy:'',code:'',review:false,course:{zones:[],total:0,done:0,price:0}});
   if(role==='master'){
@@ -1286,11 +1286,11 @@ async function rpc(fn,args){if(!DB.url)throw new Error('База Тани ещё
 const newId=()=>'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const stateOf=()=>{const o={...S};delete o.appts;return o};
 function dbMark(ok){if(DB.ok===ok)return;DB.ok=ok;const d=document.getElementById('dbdot');if(d){d.style.background=ok?'#3BAA72':'#C9A99B';d.title=ok?'Общая база подключена':'Нет связи с базой, работаю на этом устройстве'}if(ok===false)toast('Нет связи с общей базой, данные пока только на этом устройстве')}
-function save(){if(SRV.on){clearTimeout(SRV.tm);SRV.tm=setTimeout(srvSync,700);return}try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(!DB.url)return;clearTimeout(DB.pending);DB.pending=setTimeout(pushState,1200)}
+function save(){if(SRV.on){lsSet('es_fin',S.fin||null);clearTimeout(SRV.tm);SRV.tm=setTimeout(srvSync,700);return}try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(!DB.url)return;clearTimeout(DB.pending);DB.pending=setTimeout(pushState,1200)}
 async function pushState(){DB.pending=null;try{DB.stateAt=await rpc('tanya_save_state',{p_data:stateOf()});dbMark(true)}catch(e){dbMark(false)}}
 function putAppt(a){if(SRV.on){srvAppt(a);return}if(!DB.url)return;rpc('tanya_put_appt',{p:a}).then(()=>dbMark(true)).catch(()=>dbMark(false))}
-const PV=6;
-function syncPrices(){if(S.pv===PV)return;if(S.settings&&S.settings.insta==='shugaring_tanya')S.settings.insta='tatiana_ermolaeva_sugaring';ZONES.forEach(z=>{const x=S.zones.find(y=>y.id===z.id);if(x){x.price=z.price;x.cp=z.cp;x.name=z.name;x.sh=z.sh;x.desc=z.desc}else S.zones.push({...z})});S.pv=PV;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+const PV=7;
+function syncPrices(){if(S.pv===PV)return;if(S.fin&&S.fin.inc)S.fin.inc=S.fin.inc.filter(x=>!(x.id==='f1'&&x.note==='из тетради'));if(S.settings&&S.settings.insta==='shugaring_tanya')S.settings.insta='tatiana_ermolaeva_sugaring';ZONES.forEach(z=>{const x=S.zones.find(y=>y.id===z.id);if(x){x.price=z.price;x.cp=z.cp;x.name=z.name;x.sh=z.sh;x.desc=z.desc}else S.zones.push({...z})});S.pv=PV;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function load(){try{const s=localStorage.getItem(LS);if(s){S=JSON.parse(s);syncPrices();return}}catch(e){}seed();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 async function boot(){
   if(!DB.url){const d=document.getElementById('dbdot');if(d)d.title='Общая база ещё не подключена: данные на этом устройстве';return}
@@ -1945,7 +1945,26 @@ function expModal(){
   const b=(w,t,sub)=>SRV.on?`<a class="pickc" style="text-decoration:none;color:inherit" href="/api/admin/export?what=${w}" download><span class="tpi">${ic('copy',18)}</span><span class="grow"><b class="sm">${t}</b><span class="xs mut" style="display:block">${sub}</span></span></a>`:`<button class="pickc" data-act="expDemo" data-v="${w}"><span class="tpi">${ic('copy',18)}</span><span class="grow" style="text-align:left"><b class="sm">${t}</b><span class="xs mut" style="display:block">${sub}</span></span></button>`;
   modal(`<div class="row between"><div class="h2">Выгрузить в таблицу</div><button class="ib" data-act="closeM" aria-label="Закрыть">✕</button></div>
   <div class="sm mut" style="margin:6px 0 14px">Файл откроется в Excel, Numbers или Google Таблицах. В нём телефоны клиентов: храните его только у себя</div>
-  <div class="col" style="gap:8px">${b('clients','Клиенты','Имя, телефон, связь, визиты, оплачено, бонусы')}${b('visits','Визиты','Дата, время, клиент, услуги, сумма, статус')}</div>`)}
+  <div class="col" style="gap:8px">${b('clients','Клиенты','Имя, телефон, связь, визиты, оплачено, бонусы')}${b('visits','Визиты','Дата, время, клиент, услуги, сумма, статус')}</div>
+  <div style="margin:22px 0 6px;font-weight:700;font-size:16px">Перенос базы на сервер</div>
+  ${SRV.on?`<div class="sm mut" style="margin-bottom:10px">Загрузите файл, который сохранили в старой версии приложения. Переносится один раз, в пустую базу</div><label class="pickc" style="cursor:pointer"><span class="tpi">${ic('copy',18)}</span><span class="grow"><b class="sm">Загрузить базу из старой версии</b><span class="xs mut" style="display:block">Файл royal-skin-perenos-….json</span></span><input type="file" id="moveIn" accept=".json,application/json" style="display:none"></label>`
+  :`<div class="sm mut" style="margin-bottom:10px">Сохранит все записи, клиентов, бонусы и финансы в файл. Потом его загружают в новой версии на royalskinstudio.ru</div><button class="pickc" data-act="moveOut" style="text-align:left"><span class="tpi">${ic('copy',18)}</span><span class="grow"><b class="sm">Файл для переноса на сервер</b><span class="xs mut" style="display:block">${cnt2(S.clients.length,S.appts.length)}</span></span></button>`}`)}
+/* перенос базы с телефона на сервер (03.12): файл не уходит никуда, кроме сервера студии */
+function moveOut(){
+  const d={v:1,at:TODAY,clients:S.clients.map(c=>({id:c.id,name:c.name,phone:c.phone,male:!!c.male,note:c.note||'',channel:c.channel||'',bonus:c.bonus||0,consent:!!c.consent,ads:!!c.ads})),
+    appts:S.appts.map(a=>({id:a.id,cid:a.cid,date:a.date,time:a.time,zones:a.zones,dur:a.dur,sum:a.sum,status:a.status,bonusUsed:a.bonusUsed||0})),
+    tx:S.tx||[],closed:S.closed||[],outreach:S.outreach||[],zones:S.zones.map(z=>({id:z.id,price:z.price,cp:z.cp,dur:z.dur,int:z.int})),fin:S.fin||null};
+  const blob=new Blob([JSON.stringify(d)],{type:'application/json'});
+  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=`royal-skin-perenos-${TODAY}.json`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+  toast('Файл сохранён: '+cnt2(d.clients.length,d.appts.length))}
+const cnt2=(c,a)=>`${c} ${plural(c,'клиент','клиента','клиентов')}, ${a} ${plural(a,'запись','записи','записей')}`;
+async function moveIn(f){
+  if(!f)return;let d;try{d=JSON.parse(await f.text())}catch(e){toast('Это не файл переноса');return}
+  if(!d||d.v!==1||!Array.isArray(d.clients)){toast('Это не файл переноса');return}
+  if(!confirm('Перенести на сервер: '+cnt2(d.clients.length,(d.appts||[]).length)+'?'))return;
+  try{const r=await api('POST','/api/admin/import',d);if(d.fin){S.fin=d.fin;lsSet('es_fin',d.fin)}closeM();await srvLoad();render();
+    toast('Перенесено: '+cnt2(r.clients,r.appts)+(r.skipped?`, пропущено ${r.skipped}`:''))}
+  catch(e){toast(e.message)}}
 function expDemo(w){
   const q=v=>{const x=v==null?'':String(v);return /[";\n]/.test(x)||/^[=+\-@]/.test(x)?'"'+(/^[=+\-@]/.test(x)?"'":'')+x.replace(/"/g,'""')+'"':x};
   const ST={new:'заявка',ok:'подтверждена',done:'визит был',noshow:'не пришли',cancel:'отменена'};
@@ -2034,7 +2053,7 @@ function aBonus(){
 const FIN_INC=[['Обучение','users'],['Продажа ухода','drop'],['Подарочный сертификат','gift'],['Другое','more']];
 const FIN_EXP=[['Аренда','home'],['Расходники','drop'],['Аппарат и сервис','gear'],['Реклама','spark'],['Налоги','info'],['Связь и сервисы','phone'],['Обучение','users'],['Другое','more']];
 const finIcon=(cat,inc)=>((inc?FIN_INC:FIN_EXP).find(x=>x[0]===cat)||[0,'more'])[1];
-function finEnsure(){if(!S.fin)S.fin={inc:[{id:'f1',date:'2026-04-15',cat:'Обучение',sum:6000,note:'из тетради'}],exp:[]};}
+function finEnsure(){if(!S.fin)S.fin={inc:[],exp:[]};}
 function finMonth(y,m){finEnsure();const inM=d=>{const x=pd(d);return x.getFullYear()===y&&x.getMonth()===m};
   const svc=monthStats(y,m).sum;const other=S.fin.inc.filter(x=>inM(x.date)).reduce((s,x)=>s+x.sum,0);
   const exp=S.fin.exp.filter(x=>inM(x.date));const out=exp.reduce((s,x)=>s+x.sum,0);
@@ -2191,7 +2210,7 @@ const A={
   sendTg:d=>{const p=ph11(C(d.id));const t=document.getElementById('msgT').innerText;copy(t);setTimeout(()=>window.open('https://t.me/'+p,'_blank'),300)},
   sendSms:d=>{const p=ph11(C(d.id));const t=document.getElementById('msgT').innerText;location.href=`sms:${p}${isIOS?'&':'?'}body=${encodeURIComponent(t)}`},
   copyFor:d=>{copy(document.getElementById('msgT').innerText);setTimeout(()=>toast(`Текст скопирован, вставьте его в ${chName(d.v)}`),300)},
-  dupOpen:()=>dupModal(),expOpen:()=>expModal(),expDemo:d=>expDemo(d.v),mergeKeep:d=>mergeKeep(d.keep,d.drop),
+  dupOpen:()=>dupModal(),expOpen:()=>expModal(),expDemo:d=>expDemo(d.v),moveOut:()=>moveOut(),mergeKeep:d=>mergeKeep(d.keep,d.drop),
   dupNo:d=>{(S.dupNo||(S.dupNo=[])).push(d.v);if(SRV.on)try{localStorage.setItem('es_dupno',JSON.stringify(S.dupNo))}catch(e){}save();dupModal();render()},instX:()=>{try{localStorage.setItem('es_inst_x','1')}catch(e){}render();toast('Скрыла. Значок можно поставить из профиля')},
   instGo:async()=>{if(!instEv)return;instEv.prompt();const r=await instEv.userChoice.catch(()=>({}));instEv=null;closeM();if(r.outcome!=='accepted')toast('Можно поставить позже из профиля');render()},
   instCopy:()=>{copy(location.origin+location.pathname)},
@@ -2251,6 +2270,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
+  if(t.id==='moveIn'){moveIn(t.files&&t.files[0]);t.value='';return}
   if(t.dataset.chg==='cid'){U.cid=t.value;U.cs='home';U.hist=[];render();scrollTo(0,0)}
   if(t.dataset.zone){Z(t.dataset.zone)[t.dataset.f]=Math.max(0,+t.value||0);save()}
   if(t.dataset.set){S.settings[t.dataset.set]=Math.max(0,+t.value||0);save()}
